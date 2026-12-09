@@ -1,0 +1,2337 @@
+<!DOCTYPE html>
+<html lang="sw" class="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>BONGO TAMU</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
+    <style>
+        /* Fallback dark cinema baseline so layout renders cleanly even on slow connections */
+        * {
+            box-sizing: border-box;
+        }
+        body {
+            font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+            background-color: #09090b;
+            color: #f4f4f5;
+            margin: 0;
+            overflow-x: hidden;
+        }
+        .cinema-card {
+            background-color: #111115;
+            border: 1px solid rgba(255, 255, 255, 0.08);
+            transition: transform 0.25s ease, border-color 0.25s ease, box-shadow 0.25s ease;
+        }
+        .cinema-card:hover {
+            transform: translateY(-4px);
+            border-color: rgba(245, 158, 11, 0.45);
+            box-shadow: 0 18px 36px -12px rgba(0, 0, 0, 0.85);
+        }
+        .no-scrollbar::-webkit-scrollbar {
+            display: none;
+        }
+        .no-scrollbar {
+            -ms-overflow-style: none;
+            scrollbar-width: none;
+        }
+    </style>
+</head>
+<body class="bg-zinc-950 text-zinc-100 min-h-screen flex flex-col selection:bg-amber-500 selection:text-black">
+
+    <!-- Top Navigation Bar -->
+    <header class="sticky top-0 z-40 bg-zinc-950/90 backdrop-blur-md border-b border-zinc-800/80">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-3">
+            <!-- Brand Logo: strictly BONGO TAMU -->
+            <button type="button" onclick="resetHomeView()" class="flex items-center gap-3 text-left group cursor-pointer">
+                <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-amber-400 via-amber-500 to-rose-600 flex items-center justify-center shadow-lg shadow-amber-500/20 group-hover:scale-105 transition">
+                    <i class="fa-solid fa-clapperboard text-zinc-950 text-lg"></i>
+                </div>
+                <div>
+                    <span class="text-lg sm:text-xl font-black tracking-tight text-white block leading-none">BONGO TAMU</span>
+                    <span class="text-[10px] font-semibold uppercase tracking-widest text-amber-400">VIP &amp; Originals</span>
+                </div>
+            </button>
+
+            <!-- Search Input -->
+            <div class="hidden md:flex items-center flex-1 max-w-md mx-4 relative">
+                <i class="fa-solid fa-magnifying-glass text-zinc-500 text-sm absolute left-3.5 pointer-events-none"></i>
+                <input
+                    id="search-input"
+                    type="text"
+                    oninput="renderVideoGrid()"
+                    placeholder="Tafuta filamu, tamthilia au code..."
+                    class="w-full bg-zinc-900/90 text-sm text-zinc-100 placeholder-zinc-500 pl-10 pr-4 py-2 rounded-full border border-zinc-800 focus:outline-none focus:border-amber-500 transition"
+                >
+            </div>
+
+            <!-- Session Status Pills (Only shown when logged in as Admin or Owner) -->
+            <div class="flex items-center gap-2">
+                <button id="header-owner-btn" type="button" onclick="openOwnerDashboard()" class="hidden items-center gap-1.5 bg-gradient-to-r from-amber-400 to-amber-500 text-zinc-950 text-xs font-black px-3.5 py-2 rounded-full shadow-md shadow-amber-500/25 hover:brightness-105 transition cursor-pointer">
+                    <i class="fa-solid fa-crown"></i>
+                    <span>OWNER</span>
+                </button>
+
+                <button id="header-admin-btn" type="button" onclick="openAdminStudio()" class="hidden items-center gap-1.5 bg-zinc-900 hover:bg-zinc-800 text-amber-400 border border-amber-500/40 text-xs font-extrabold px-3.5 py-2 rounded-full transition cursor-pointer relative">
+                    <i class="fa-solid fa-film"></i>
+                    <span>ADMIN STUDIO</span>
+                    <span id="header-notif-badge" class="hidden -top-1.5 -right-1.5 absolute min-w-[18px] h-[18px] px-1 rounded-full bg-rose-600 text-white text-[10px] font-black flex items-center justify-center">0</span>
+                </button>
+            </div>
+        </div>
+
+        <!-- Mobile Search Bar -->
+        <div class="md:hidden px-4 pb-3">
+            <div class="relative">
+                <i class="fa-solid fa-magnifying-glass text-zinc-500 text-xs absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none"></i>
+                <input
+                    id="mobile-search-input"
+                    type="text"
+                    oninput="syncMobileSearch()"
+                    placeholder="Tafuta kwenye BONGO TAMU..."
+                    class="w-full bg-zinc-900 text-xs text-zinc-100 placeholder-zinc-500 pl-9 pr-4 py-2 rounded-full border border-zinc-800 focus:outline-none focus:border-amber-500"
+                >
+            </div>
+        </div>
+    </header>
+
+    <!-- Main Content -->
+    <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 py-6 space-y-8">
+
+        <!-- Active Theater / Player Section -->
+        <section id="player-section" class="hidden">
+            <div class="bg-zinc-900/90 border border-zinc-800 rounded-3xl overflow-hidden shadow-2xl">
+                <div class="relative aspect-video bg-black w-full">
+                    <video
+                        id="main-video-player"
+                        class="w-full h-full object-contain bg-black"
+                        controls
+                        playsinline
+                    ></video>
+
+                    <!-- 5-Second Teaser Countdown Pill for VIP Videos -->
+                    <div id="teaser-badge" class="hidden absolute top-4 left-4 z-20 bg-zinc-950/90 border border-amber-400/60 text-amber-300 px-3.5 py-1.5 rounded-full text-xs font-black tracking-wide shadow-lg flex items-center gap-2">
+                        <span class="w-2 h-2 rounded-full bg-amber-400 animate-ping"></span>
+                        <span>KIONJO CHA VIP: <span id="teaser-countdown">5</span>s</span>
+                    </div>
+
+                    <!-- VIP Locked Overlay after 5s Teaser -->
+                    <div id="vip-locked-overlay" class="hidden absolute inset-0 z-20 bg-zinc-950/90 backdrop-blur-sm flex flex-col items-center justify-center p-6 text-center">
+                        <div class="w-16 h-16 rounded-2xl bg-amber-500/15 border border-amber-400/40 text-amber-400 flex items-center justify-center text-2xl mb-4">
+                            <i class="fa-solid fa-lock"></i>
+                        </div>
+                        <h3 class="text-xl sm:text-2xl font-black text-white mb-2">Kionjo cha Sekunde 5 Kimeisha</h3>
+                        <p class="text-sm text-zinc-300 max-w-md mb-5">
+                            Lipia <span id="overlay-price-text" class="text-amber-400 font-extrabold">TSh 1,500</span> kupitia malipo ya simu ili kufungua na kutazama video yote bila kikomo.
+                        </p>
+                        <div class="flex flex-wrap items-center justify-center gap-3">
+                            <button type="button" onclick="openPaymentModalForActiveVideo()" class="bg-gradient-to-r from-amber-400 to-amber-500 text-zinc-950 font-black text-sm px-6 py-3 rounded-xl shadow-lg shadow-amber-500/25 hover:brightness-105 transition cursor-pointer">
+                                <i class="fa-solid fa-mobile-screen-button mr-2"></i>Lipia Sasa
+                            </button>
+                            <button type="button" onclick="closePlayerSection()" class="bg-zinc-800 hover:bg-zinc-700 text-zinc-200 font-bold text-sm px-4 py-3 rounded-xl transition cursor-pointer">
+                                Funga
+                            </button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Video Metadata & Short Link Sharing -->
+                <div class="p-5 sm:p-6 flex flex-col lg:flex-row lg:items-center justify-between gap-4 border-t border-zinc-800/80">
+                    <div class="space-y-1.5">
+                        <div class="flex flex-wrap items-center gap-2">
+                            <span id="player-badge" class="px-2.5 py-0.5 rounded-full text-[11px] font-black uppercase bg-emerald-500/15 text-emerald-400 border border-emerald-500/30">BURE</span>
+                            <span id="player-category" class="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-zinc-800 text-zinc-300">Tamthilia</span>
+                            <span id="player-code-label" class="text-xs font-mono text-amber-400 font-bold">#v=bt1001</span>
+                        </div>
+                        <h2 id="player-title" class="text-xl sm:text-2xl font-black text-white">Kichwa cha Video</h2>
+                        <p id="player-description" class="text-sm text-zinc-400 max-w-2xl"></p>
+                    </div>
+
+                    <div class="flex flex-wrap items-center gap-2.5 shrink-0">
+                        <button type="button" onclick="copyActiveShortLink()" class="inline-flex items-center gap-2 bg-zinc-800 hover:bg-zinc-700 text-white text-xs font-bold px-4 py-2.5 rounded-xl border border-zinc-700 transition cursor-pointer">
+                            <i class="fa-solid fa-link text-amber-400"></i>
+                            <span id="copy-link-label">Nakili Link Fupi</span>
+                        </button>
+                        <button type="button" onclick="shareActiveOnWhatsApp()" class="inline-flex items-center gap-2 bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-extrabold px-4 py-2.5 rounded-xl transition cursor-pointer">
+                            <i class="fa-brands fa-whatsapp text-sm"></i>
+                            <span>Tuma WhatsApp</span>
+                        </button>
+                        <button type="button" onclick="closePlayerSection()" class="inline-flex items-center gap-1.5 bg-zinc-900 hover:bg-zinc-800 text-zinc-400 hover:text-white text-xs font-bold px-3.5 py-2.5 rounded-xl border border-zinc-800 transition cursor-pointer">
+                            <i class="fa-solid fa-xmark"></i>
+                            <span>Funga</span>
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- Hero Banner -->
+        <section class="relative rounded-3xl overflow-hidden bg-gradient-to-br from-zinc-900 via-zinc-900 to-amber-950/30 border border-zinc-800/90 p-6 sm:p-10 shadow-xl">
+            <div class="max-w-2xl space-y-4 relative z-10">
+                <span class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-amber-500/15 border border-amber-400/30 text-amber-300 text-xs font-extrabold tracking-wide">
+                    <i class="fa-solid fa-fire"></i>
+                    <span>BONGO TAMU ORIGINALS</span>
+                </span>
+                <h1 class="text-3xl sm:text-5xl font-black tracking-tight text-white leading-tight">
+                    Tazama Burudani Kali za <span class="text-amber-400">BONGO TAMU</span>
+                </h1>
+                <p class="text-sm sm:text-base text-zinc-300 leading-relaxed">
+                    Furahia video za bure na matoleo maalum ya VIP yenye kionjo cha sekunde 5 kabla ya kufungua kwa malipo ya simu ya haraka.
+                </p>
+                <div class="flex flex-wrap items-center gap-3 pt-1">
+                    <button type="button" onclick="playFeaturedVideo()" class="inline-flex items-center gap-2 bg-amber-400 hover:bg-amber-300 text-zinc-950 font-black text-sm px-5 py-3 rounded-xl shadow-lg shadow-amber-500/20 transition cursor-pointer">
+                        <i class="fa-solid fa-play"></i>
+                        <span>Cheza Video ya Kwanza</span>
+                    </button>
+                    <button type="button" onclick="setFilter('vip')" class="inline-flex items-center gap-2 bg-zinc-800/90 hover:bg-zinc-800 text-amber-300 font-extrabold text-sm px-5 py-3 rounded-xl border border-amber-500/30 transition cursor-pointer">
+                        <i class="fa-solid fa-crown"></i>
+                        <span>Matoleo ya VIP</span>
+                    </button>
+                </div>
+            </div>
+        </section>
+
+        <!-- Filter Pills & Video Grid -->
+        <section class="space-y-5">
+            <div class="flex flex-wrap items-center justify-between gap-3">
+                <div class="flex items-center gap-2 overflow-x-auto no-scrollbar py-1">
+                    <button type="button" id="filter-all" onclick="setFilter('all')" class="px-4 py-2 rounded-full text-xs font-black bg-amber-400 text-zinc-950 transition whitespace-nowrap cursor-pointer">
+                        Zote
+                    </button>
+                    <button type="button" id="filter-free" onclick="setFilter('free')" class="px-4 py-2 rounded-full text-xs font-bold bg-zinc-900 text-zinc-300 hover:bg-zinc-800 border border-zinc-800 transition whitespace-nowrap cursor-pointer">
+                        Bure
+                    </button>
+                    <button type="button" id="filter-vip" onclick="setFilter('vip')" class="px-4 py-2 rounded-full text-xs font-bold bg-zinc-900 text-amber-400 hover:bg-zinc-800 border border-amber-500/30 transition whitespace-nowrap cursor-pointer">
+                        <i class="fa-solid fa-crown mr-1"></i>VIP
+                    </button>
+                </div>
+
+                <div id="catalog-count" class="text-xs font-semibold text-zinc-400"></div>
+            </div>
+
+            <div id="video-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6"></div>
+        </section>
+    </main>
+
+    <!-- Footer with Secret Triggers: '2026' (Owner) and 'All Rights Reserved.' (Admin Register/Login) -->
+    <footer class="border-t border-zinc-800/80 bg-zinc-950 py-8 px-4 sm:px-6 mt-12">
+        <div class="max-w-7xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-zinc-400">
+            <div class="font-black tracking-wider text-zinc-200">BONGO TAMU</div>
+            <div class="flex items-center gap-1.5 flex-wrap justify-center">
+                <button
+                    type="button"
+                    onclick="openOwnerLoginModal()"
+                    title="Owner Access"
+                    class="font-bold text-zinc-400 hover:text-amber-400 transition cursor-pointer bg-transparent border-0 p-0"
+                >2026</button>
+                <span>&copy;</span>
+                <span class="font-bold text-zinc-300">BONGO TAMU.</span>
+                <button
+                    type="button"
+                    onclick="openAdminAuthModal()"
+                    title="Admin Access"
+                    class="font-bold text-zinc-400 hover:text-amber-400 underline decoration-zinc-700 hover:decoration-amber-400 transition cursor-pointer bg-transparent border-0 p-0"
+                >All Rights Reserved.</button>
+            </div>
+        </div>
+    </footer>
+
+    <!-- Toast Notification Banner -->
+    <div id="toast-banner" class="hidden fixed bottom-5 right-5 z-[80] max-w-sm bg-zinc-900 border border-amber-400/50 text-white px-4 py-3 rounded-2xl shadow-2xl items-center gap-3 text-xs font-bold">
+        <i id="toast-icon" class="fa-solid fa-circle-check text-amber-400 text-base shrink-0"></i>
+        <span id="toast-message"></span>
+    </div>
+
+    <!-- ===================================================================== -->
+    <!-- MODAL 1: OWNER LOGIN MODAL (Trigger: '2026', Password: '2005')        -->
+    <!-- ===================================================================== -->
+    <div id="owner-login-modal" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-black/85 backdrop-blur-sm">
+        <div class="bg-zinc-900 border border-zinc-800 rounded-3xl w-full max-w-md p-6 shadow-2xl space-y-5">
+            <div class="flex items-center justify-between">
+                <div class="flex items-center gap-2.5">
+                    <div class="w-10 h-10 rounded-xl bg-amber-400/15 border border-amber-400/40 text-amber-400 flex items-center justify-center">
+                        <i class="fa-solid fa-crown"></i>
+                    </div>
+                    <div>
+                        <h3 class="text-base font-black text-white">BONGO TAMU — 2026</h3>
+                        <p class="text-xs text-zinc-400">Ingiza nenosiri la Owner</p>
+                    </div>
+                </div>
+                <button type="button" onclick="closeModal('owner-login-modal')" class="w-8 h-8 rounded-full bg-zinc-800 hover:bg-zinc-700 text-zinc-300 flex items-center justify-center cursor-pointer">
+                    <i class="fa-solid fa-xmark"></i>
+                </button>
+            </div>
+
+            <form onsubmit="handleOwnerLogin(event)" class="space-y-4">
+                <div>
+                    <label class="block text-xs font-bold text-zinc-300 mb-1.5">Nenosiri la Owner</label>
+                    <input
+                        id="owner-password-input"
+                        type="password"
+                        required
+                        placeholder="Weka nenosiri"
+                        class="w-full bg-zinc-950 border border-zinc-800 focus:border-amber-400 rounded-xl px-4 py-3 text-sm text-white focus:outline-none"
+                    >
+                </div>
+                <p id="owner-login-error" class="hidden text-xs font-bold text-rose-400"></p>
+                <button type="submit" class="w-full bg-gradient-to-r from-amber-400 to-amber-500 text-zinc-950 font-black text-sm py-3 rounded-xl hover:brightness-105 transition cursor-pointer">
+                    Ingia Kama Owner
+                </button>
+            </form>
+        </div>
+    </div>
+
+    <!-- ===================================================================== -->
+    <!-- MODAL 2: ADMIN REGISTER & LOGIN MODAL (Trigger: 'All Rights Reserved.')-->
+    <!-- ===================================================================== -->
+    <div id="admin-auth-modal" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-black/85 backdrop-blur-sm">
+        <div class="bg-zinc-900 border border-zinc-800 rounded-3xl w-full max-w-md p-6 shadow-2xl space-y-5">
+            <div class="flex items-center justify-between">
+                <div>
+                    <h3 class="text-base font-black text-white">BONGO TAMU — Admin</h3>
+                    <p class="text-xs text-zinc-400">Jisajili au ingia kwenye akaunti ya Admin</p>
+                </div>
+                <button type="button" onclick="closeModal('admin-auth-modal')" class="w-8 h-8 rounded-full bg-zinc-800 hover:bg-zinc-700 text-zinc-300 flex items-center justify-center cursor-pointer">
+                    <i class="fa-solid fa-xmark"></i>
+                </button>
+            </div>
+
+            <!-- Auth Mode Switcher -->
+            <div class="grid grid-cols-2 gap-2 bg-zinc-950 p-1 rounded-2xl border border-zinc-800">
+                <button type="button" id="auth-tab-login" onclick="switchAdminAuthTab('login')" class="py-2 rounded-xl text-xs font-black bg-amber-400 text-zinc-950 transition cursor-pointer">
+                    Ingia (Login)
+                </button>
+                <button type="button" id="auth-tab-register" onclick="switchAdminAuthTab('register')" class="py-2 rounded-xl text-xs font-bold text-zinc-400 hover:text-white transition cursor-pointer">
+                    Jisajili (Register)
+                </button>
+            </div>
+
+            <!-- Admin Login Form -->
+            <form id="admin-login-form" onsubmit="handleAdminLogin(event)" class="space-y-3.5">
+                <div>
+                    <label class="block text-xs font-bold text-zinc-300 mb-1">Barua Pepe (Email)</label>
+                    <input id="admin-login-email" type="email" required placeholder="admin@bongotamu.co.tz" class="w-full bg-zinc-950 border border-zinc-800 focus:border-amber-400 rounded-xl px-4 py-2.5 text-sm text-white focus:outline-none">
+                </div>
+                <div>
+                    <label class="block text-xs font-bold text-zinc-300 mb-1">Nenosiri (Password)</label>
+                    <input id="admin-login-password" type="password" required placeholder="••••••••" class="w-full bg-zinc-950 border border-zinc-800 focus:border-amber-400 rounded-xl px-4 py-2.5 text-sm text-white focus:outline-none">
+                </div>
+                <p id="admin-login-feedback" class="hidden text-xs font-bold text-rose-400"></p>
+                <button type="submit" class="w-full bg-amber-400 hover:bg-amber-300 text-zinc-950 font-black text-sm py-3 rounded-xl transition cursor-pointer">
+                    Ingia Admin Studio
+                </button>
+            </form>
+
+            <!-- Admin Registration Form (Starts as 'pending' until Owner approves) -->
+            <form id="admin-register-form" onsubmit="handleAdminRegister(event)" class="hidden space-y-3">
+                <div>
+                    <label class="block text-xs font-bold text-zinc-300 mb-1">Jina Kamili</label>
+                    <input id="reg-admin-name" type="text" required placeholder="Mfano: Salma Juma" class="w-full bg-zinc-950 border border-zinc-800 focus:border-amber-400 rounded-xl px-3.5 py-2.5 text-sm text-white focus:outline-none">
+                </div>
+                <div>
+                    <label class="block text-xs font-bold text-zinc-300 mb-1">Barua Pepe (Email)</label>
+                    <input id="reg-admin-email" type="email" required placeholder="salma@bongotamu.co.tz" class="w-full bg-zinc-950 border border-zinc-800 focus:border-amber-400 rounded-xl px-3.5 py-2.5 text-sm text-white focus:outline-none">
+                </div>
+                <div>
+                    <label class="block text-xs font-bold text-zinc-300 mb-1">Namba ya WhatsApp</label>
+                    <input id="reg-admin-whatsapp" type="tel" required placeholder="255712345678" class="w-full bg-zinc-950 border border-zinc-800 focus:border-amber-400 rounded-xl px-3.5 py-2.5 text-sm text-white focus:outline-none">
+                </div>
+                <div>
+                    <label class="block text-xs font-bold text-zinc-300 mb-1">Nenosiri (Password)</label>
+                    <input id="reg-admin-password" type="password" required minlength="4" placeholder="Weka nenosiri lako" class="w-full bg-zinc-950 border border-zinc-800 focus:border-amber-400 rounded-xl px-3.5 py-2.5 text-sm text-white focus:outline-none">
+                </div>
+                <p id="admin-register-feedback" class="hidden text-xs font-bold"></p>
+                <button type="submit" class="w-full bg-gradient-to-r from-amber-400 to-amber-500 text-zinc-950 font-black text-sm py-3 rounded-xl hover:brightness-105 transition cursor-pointer">
+                    Tuma Ombi la Kusajiliwa
+                </button>
+            </form>
+        </div>
+    </div>
+
+    <!-- ===================================================================== -->
+    <!-- MODAL 3: STANYPAW PAY VIP PAYMENT MODAL                              -->
+    <!-- ===================================================================== -->
+    <div id="payment-modal" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-black/90 backdrop-blur-sm">
+        <div class="bg-zinc-900 border border-amber-400/35 rounded-3xl w-full max-w-md p-6 shadow-2xl space-y-5">
+            <div class="flex items-center justify-between">
+                <div class="flex items-center gap-2.5">
+                    <div class="w-10 h-10 rounded-xl bg-amber-400/15 text-amber-400 flex items-center justify-center">
+                        <i class="fa-solid fa-crown"></i>
+                    </div>
+                    <div>
+                        <h3 class="text-base font-black text-white">Fungua Video ya VIP</h3>
+                        <p id="pay-video-title" class="text-xs text-zinc-400 truncate max-w-[220px]"></p>
+                    </div>
+                </div>
+                <button type="button" onclick="closePaymentModal()" class="w-8 h-8 rounded-full bg-zinc-800 hover:bg-zinc-700 text-zinc-300 flex items-center justify-center cursor-pointer">
+                    <i class="fa-solid fa-xmark"></i>
+                </button>
+            </div>
+
+            <div class="bg-zinc-950 border border-zinc-800 rounded-2xl p-4 flex items-center justify-between">
+                <span class="text-xs font-bold text-zinc-400">Kiasi cha Kulipa</span>
+                <span id="pay-amount-display" class="text-lg font-black text-amber-400">TSh 1,500</span>
+            </div>
+
+            <form id="payment-form" onsubmit="handleInitiatePayment(event)" class="space-y-4">
+                <div>
+                    <label class="block text-xs font-bold text-zinc-300 mb-1.5">Namba ya Simu (M-Pesa / Tigo Pesa / Airtel / HaloPesa)</label>
+                    <input
+                        id="pay-phone-input"
+                        type="tel"
+                        required
+                        placeholder="0712345678 au 255712345678"
+                        class="w-full bg-zinc-950 border border-zinc-800 focus:border-amber-400 rounded-xl px-4 py-3 text-sm text-white focus:outline-none"
+                    >
+                </div>
+
+                <div id="pay-status-box" class="hidden bg-zinc-950 border border-amber-500/30 rounded-2xl p-3.5 text-xs text-amber-300 font-semibold space-y-1">
+                    <div id="pay-status-text">Inatuma ombi la malipo...</div>
+                    <div id="pay-ref-text" class="font-mono text-[11px] text-zinc-400"></div>
+                </div>
+
+                <button id="pay-submit-btn" type="submit" class="w-full bg-gradient-to-r from-amber-400 to-amber-500 text-zinc-950 font-black text-sm py-3 rounded-xl hover:brightness-105 transition cursor-pointer">
+                    Tuma Ombi la Malipo
+                </button>
+            </form>
+
+            <div class="pt-2 border-t border-zinc-800 flex items-center justify-between gap-2">
+                <span class="text-[11px] text-zinc-400">Kwa majaribio ya haraka:</span>
+                <button type="button" onclick="handleTestUnlock()" class="bg-zinc-800 hover:bg-zinc-700 text-emerald-400 border border-emerald-500/30 text-xs font-extrabold px-3.5 py-2 rounded-xl transition cursor-pointer">
+                    <i class="fa-solid fa-bolt mr-1"></i>Test Unlock
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ===================================================================== -->
+    <!-- MODAL 4: OWNER DASHBOARD (Password: 2005)                             -->
+    <!-- ===================================================================== -->
+    <div id="owner-dashboard-modal" class="fixed inset-0 z-50 hidden items-center justify-center p-2 sm:p-5 bg-black/90 backdrop-blur-md overflow-y-auto">
+        <div class="bg-zinc-950 border border-zinc-800 rounded-3xl w-full max-w-5xl max-h-[92vh] flex flex-col overflow-hidden shadow-2xl my-auto">
+            <!-- Header -->
+            <div class="px-5 py-4 bg-zinc-900 border-b border-zinc-800 flex items-center justify-between gap-3 shrink-0">
+                <div class="flex items-center gap-2.5">
+                    <div class="w-10 h-10 rounded-xl bg-amber-400 text-zinc-950 flex items-center justify-center font-black">
+                        <i class="fa-solid fa-crown"></i>
+                    </div>
+                    <div>
+                        <h3 class="text-base sm:text-lg font-black text-white">BONGO TAMU — Owner Control</h3>
+                        <p class="text-xs text-zinc-400">Usimamizi wa Ma-Admins, Mauzo, Video na Ujumbe</p>
+                    </div>
+                </div>
+                <div class="flex items-center gap-2">
+                    <button type="button" onclick="logoutOwner()" class="bg-zinc-800 hover:bg-zinc-700 text-zinc-200 text-xs font-bold px-3.5 py-2 rounded-xl transition cursor-pointer">
+                        Toka
+                    </button>
+                    <button type="button" onclick="closeModal('owner-dashboard-modal')" class="w-9 h-9 rounded-xl bg-zinc-800 hover:bg-zinc-700 text-zinc-300 flex items-center justify-center cursor-pointer">
+                        <i class="fa-solid fa-xmark"></i>
+                    </button>
+                </div>
+            </div>
+
+            <div class="p-4 sm:p-6 overflow-y-auto space-y-6">
+                <!-- ONLY TWO CIRCULAR GAUGES: 1) Approved Admins Count, 2) Total VIP Sales / Earnings (TSh) -->
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <!-- Gauge 1: Approved Admins -->
+                    <div class="bg-zinc-900/90 border border-zinc-800 rounded-3xl p-5 flex items-center gap-5">
+                        <div class="relative w-24 h-24 shrink-0 flex items-center justify-center">
+                            <svg class="w-24 h-24 -rotate-90" viewBox="0 0 100 100">
+                                <circle cx="50" cy="50" r="40" stroke="#27272a" stroke-width="10" fill="none"></circle>
+                                <circle id="gauge-admins-ring" cx="50" cy="50" r="40" stroke="#f59e0b" stroke-width="10" stroke-linecap="round" fill="none" stroke-dasharray="251.2" stroke-dashoffset="251.2"></circle>
+                            </svg>
+                            <div class="absolute inset-0 flex flex-col items-center justify-center text-center">
+                                <span id="gauge-admins-value" class="text-lg font-black text-white leading-none">0</span>
+                                <span class="text-[9px] font-bold uppercase text-zinc-400 mt-1">Admins</span>
+                            </div>
+                        </div>
+                        <div>
+                            <div class="text-xs font-extrabold uppercase tracking-wider text-amber-400">Ma-Admins Waliothibitishwa</div>
+                            <div id="gauge-admins-sub" class="text-xs text-zinc-400 mt-1">0 wanaosubiri idhini</div>
+                        </div>
+                    </div>
+
+                    <!-- Gauge 2: Total VIP Sales / Earnings (TSh) -->
+                    <div class="bg-zinc-900/90 border border-zinc-800 rounded-3xl p-5 flex items-center gap-5">
+                        <div class="relative w-24 h-24 shrink-0 flex items-center justify-center">
+                            <svg class="w-24 h-24 -rotate-90" viewBox="0 0 100 100">
+                                <circle cx="50" cy="50" r="40" stroke="#27272a" stroke-width="10" fill="none"></circle>
+                                <circle id="gauge-earnings-ring" cx="50" cy="50" r="40" stroke="#10b981" stroke-width="10" stroke-linecap="round" fill="none" stroke-dasharray="251.2" stroke-dashoffset="251.2"></circle>
+                            </svg>
+                            <div class="absolute inset-0 flex flex-col items-center justify-center text-center px-1">
+                                <i class="fa-solid fa-coins text-emerald-400 text-sm mb-0.5"></i>
+                                <span id="gauge-sales-count" class="text-[11px] font-black text-white leading-none">0 Mauzo</span>
+                            </div>
+                        </div>
+                        <div class="min-w-0">
+                            <div class="text-xs font-extrabold uppercase tracking-wider text-emerald-400">Jumla ya Mauzo ya VIP</div>
+                            <div id="gauge-earnings-value" class="text-xl sm:text-2xl font-black text-white truncate mt-0.5">TSh 0</div>
+                            <div class="text-xs text-zinc-400 mt-0.5">Mapato yote yaliyothibitishwa</div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Owner Sub-Navigation Tabs -->
+                <div class="flex items-center gap-2 overflow-x-auto no-scrollbar border-b border-zinc-800 pb-3">
+                    <button type="button" id="otab-admins" onclick="switchOwnerTab('admins')" class="px-4 py-2 rounded-xl text-xs font-black bg-amber-400 text-zinc-950 whitespace-nowrap cursor-pointer">
+                        Ma-Admins
+                    </button>
+                    <button type="button" id="otab-leaderboard" onclick="switchOwnerTab('leaderboard')" class="px-4 py-2 rounded-xl text-xs font-bold bg-zinc-900 text-amber-300 hover:bg-zinc-800 border border-amber-500/30 whitespace-nowrap cursor-pointer">
+                        <i class="fa-solid fa-trophy mr-1"></i>Admin Sales Leaderboard
+                    </button>
+                    <button type="button" id="otab-messages" onclick="switchOwnerTab('messages')" class="px-4 py-2 rounded-xl text-xs font-bold bg-zinc-900 text-zinc-300 hover:bg-zinc-800 whitespace-nowrap cursor-pointer">
+                        Tuma Ujumbe
+                    </button>
+                    <button type="button" id="otab-videos" onclick="switchOwnerTab('videos')" class="px-4 py-2 rounded-xl text-xs font-bold bg-zinc-900 text-zinc-300 hover:bg-zinc-800 whitespace-nowrap cursor-pointer">
+                        Video &amp; Post
+                    </button>
+                    <button type="button" id="otab-transactions" onclick="switchOwnerTab('transactions')" class="px-4 py-2 rounded-xl text-xs font-bold bg-zinc-900 text-zinc-300 hover:bg-zinc-800 whitespace-nowrap cursor-pointer">
+                        Miamala
+                    </button>
+                </div>
+
+                <!-- PANEL 1: ADMINS MANAGEMENT -->
+                <div id="opanel-admins" class="space-y-3">
+                    <h4 class="text-sm font-black text-white">Orodha ya Ma-Admins Waliojisajili</h4>
+                    <div id="owner-admins-list" class="space-y-3"></div>
+                </div>
+
+                <!-- PANEL 2: ADMIN SALES LEADERBOARD (OWNER & ADMINS ONLY) -->
+                <div id="opanel-leaderboard" class="hidden space-y-3">
+                    <div class="flex items-center justify-between flex-wrap gap-2">
+                        <div>
+                            <h4 class="text-sm font-black text-white">Admin Sales Leaderboard</h4>
+                            <p class="text-xs text-zinc-400">Mpangilio wa ma-admins kulingana na idadi ya video za VIP walizouza</p>
+                        </div>
+                        <span class="text-[11px] font-bold text-amber-400 bg-amber-400/10 border border-amber-400/25 px-3 py-1 rounded-full">
+                            Owner &amp; Admins Pekee
+                        </span>
+                    </div>
+                    <div id="owner-leaderboard-container"></div>
+                </div>
+
+                <!-- PANEL 3: SEND MESSAGE TO ADMINS -->
+                <div id="opanel-messages" class="hidden space-y-5">
+                    <form onsubmit="handleOwnerSendMessage(event)" class="bg-zinc-900 border border-zinc-800 rounded-2xl p-4 space-y-3.5">
+                        <h4 class="text-sm font-black text-white">Tuma Tangazo au Ujumbe kwa Ma-Admins</h4>
+                        <div>
+                            <label class="block text-xs font-bold text-zinc-300 mb-1">Mpokeaji</label>
+                            <select id="owner-msg-target" class="w-full bg-zinc-950 border border-zinc-800 rounded-xl px-3.5 py-2.5 text-sm text-white focus:outline-none">
+                                <option value="ALL">Ma-Admins Wote</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label class="block text-xs font-bold text-zinc-300 mb-1">Ujumbe</label>
+                            <textarea id="owner-msg-body" rows="3" required placeholder="Andika ujumbe kwa ma-admins..." class="w-full bg-zinc-950 border border-zinc-800 focus:border-amber-400 rounded-xl px-3.5 py-2.5 text-sm text-white focus:outline-none"></textarea>
+                        </div>
+                        <button type="submit" class="bg-amber-400 hover:bg-amber-300 text-zinc-950 font-black text-xs px-5 py-2.5 rounded-xl transition cursor-pointer">
+                            <i class="fa-solid fa-paper-plane mr-1.5"></i>Tuma Ujumbe
+                        </button>
+                    </form>
+
+                    <div class="space-y-2.5">
+                        <h5 class="text-xs font-extrabold uppercase tracking-wider text-zinc-400">Jumbe Zilizotumwa</h5>
+                        <div id="owner-sent-messages" class="space-y-2"></div>
+                    </div>
+                </div>
+
+                <!-- PANEL 4: ADD VIDEO & MANAGE ALL VIDEOS -->
+                <div id="opanel-videos" class="hidden space-y-6">
+                    <div id="owner-video-form-mount"></div>
+                    <div class="space-y-3">
+                        <h4 class="text-sm font-black text-white">Video Zote Kwenye BONGO TAMU</h4>
+                        <div id="owner-videos-list" class="space-y-2.5"></div>
+                    </div>
+                </div>
+
+                <!-- PANEL 5: TRANSACTIONS LOG -->
+                <div id="opanel-transactions" class="hidden space-y-3">
+                    <h4 class="text-sm font-black text-white">Rekodi ya Miamala ya VIP</h4>
+                    <div id="owner-transactions-list" class="space-y-2.5"></div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ===================================================================== -->
+    <!-- MODAL 5: APPROVED ADMIN STUDIO                                        -->
+    <!-- ===================================================================== -->
+    <div id="admin-studio-modal" class="fixed inset-0 z-50 hidden items-center justify-center p-2 sm:p-5 bg-black/90 backdrop-blur-md overflow-y-auto">
+        <div class="bg-zinc-950 border border-zinc-800 rounded-3xl w-full max-w-4xl max-h-[92vh] flex flex-col overflow-hidden shadow-2xl my-auto">
+            <div class="px-5 py-4 bg-zinc-900 border-b border-zinc-800 flex items-center justify-between gap-3 shrink-0">
+                <div class="flex items-center gap-2.5">
+                    <div class="w-10 h-10 rounded-xl bg-amber-400/15 border border-amber-400/40 text-amber-400 flex items-center justify-center font-black">
+                        <i class="fa-solid fa-film"></i>
+                    </div>
+                    <div>
+                        <h3 id="studio-admin-name" class="text-base sm:text-lg font-black text-white">Admin Studio</h3>
+                        <p id="studio-admin-stats" class="text-xs text-zinc-400">Mauzo: 0 | Mapato: TSh 0</p>
+                    </div>
+                </div>
+                <div class="flex items-center gap-2">
+                    <button type="button" onclick="logoutAdmin()" class="bg-zinc-800 hover:bg-zinc-700 text-zinc-200 text-xs font-bold px-3.5 py-2 rounded-xl transition cursor-pointer">
+                        Toka
+                    </button>
+                    <button type="button" onclick="closeModal('admin-studio-modal')" class="w-9 h-9 rounded-xl bg-zinc-800 hover:bg-zinc-700 text-zinc-300 flex items-center justify-center cursor-pointer">
+                        <i class="fa-solid fa-xmark"></i>
+                    </button>
+                </div>
+            </div>
+
+            <div class="p-4 sm:p-6 overflow-y-auto space-y-5">
+                <!-- Admin Studio Tabs -->
+                <div class="flex items-center gap-2 overflow-x-auto no-scrollbar border-b border-zinc-800 pb-3">
+                    <button type="button" id="atab-post" onclick="switchAdminTab('post')" class="px-4 py-2 rounded-xl text-xs font-black bg-amber-400 text-zinc-950 whitespace-nowrap cursor-pointer">
+                        Post &amp; Link Fupi
+                    </button>
+                    <button type="button" id="atab-notifications" onclick="switchAdminTab('notifications')" class="px-4 py-2 rounded-xl text-xs font-bold bg-zinc-900 text-zinc-300 hover:bg-zinc-800 whitespace-nowrap cursor-pointer inline-flex items-center gap-1.5">
+                        <span>Notifications</span>
+                        <span id="studio-notif-pill" class="px-2 py-0.5 rounded-full text-[10px] font-black bg-rose-600 text-white">0</span>
+                    </button>
+                    <button type="button" id="atab-leaderboard" onclick="switchAdminTab('leaderboard')" class="px-4 py-2 rounded-xl text-xs font-bold bg-zinc-900 text-amber-300 hover:bg-zinc-800 border border-amber-500/30 whitespace-nowrap cursor-pointer">
+                        <i class="fa-solid fa-trophy mr-1"></i>Admin Sales Leaderboard
+                    </button>
+                </div>
+
+                <!-- ADMIN PANEL 1: UPLOAD / POST VIDEO & SHORT LINK -->
+                <div id="apanel-post" class="space-y-4">
+                    <div id="admin-video-form-mount"></div>
+                    <div id="last-generated-link-box" class="hidden bg-zinc-900 border border-amber-400/40 rounded-2xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                        <div class="min-w-0">
+                            <div class="text-[11px] font-extrabold uppercase text-amber-400">Link Fupi Imetengenezwa</div>
+                            <div id="generated-short-url" class="text-xs sm:text-sm font-mono text-white truncate mt-0.5"></div>
+                        </div>
+                        <div class="flex items-center gap-2 shrink-0">
+                            <button type="button" onclick="copyGeneratedLink()" class="bg-zinc-800 hover:bg-zinc-700 text-white text-xs font-bold px-3.5 py-2 rounded-xl transition cursor-pointer">
+                                Nakili
+                            </button>
+                            <button type="button" onclick="shareGeneratedLinkWhatsApp()" class="bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-extrabold px-3.5 py-2 rounded-xl transition cursor-pointer">
+                                WhatsApp
+                            </button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- ADMIN PANEL 2: NOTIFICATIONS (OWNER MESSAGES + VIP PAYMENT ALERTS) -->
+                <div id="apanel-notifications" class="hidden space-y-3">
+                    <div class="flex items-center justify-between">
+                        <h4 class="text-sm font-black text-white">Arifa Zako (Jumbe za Owner &amp; Malipo ya VIP)</h4>
+                        <button type="button" onclick="markAllAdminNotificationsRead()" class="text-xs font-bold text-amber-400 hover:underline cursor-pointer">
+                            Weka Zote Zimesomwa
+                        </button>
+                    </div>
+                    <div id="admin-notifications-list" class="space-y-2.5"></div>
+                </div>
+
+                <!-- ADMIN PANEL 3: ADMIN SALES LEADERBOARD (OWNER & ADMINS ONLY) -->
+                <div id="apanel-leaderboard" class="hidden space-y-3">
+                    <div class="flex items-center justify-between flex-wrap gap-2">
+                        <div>
+                            <h4 class="text-sm font-black text-white">Admin Sales Leaderboard</h4>
+                            <p class="text-xs text-zinc-400">Shindano la mauzo ya video za VIP baina ya ma-admins</p>
+                        </div>
+                        <span class="text-[11px] font-bold text-amber-400 bg-amber-400/10 border border-amber-400/25 px-3 py-1 rounded-full">
+                            Owner &amp; Admins Pekee
+                        </span>
+                    </div>
+                    <div id="admin-leaderboard-container"></div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Reusable Video Upload/Link + Poster + Short Link Form Template -->
+    <template id="video-form-template">
+        <form class="video-post-form bg-zinc-900 border border-zinc-800 rounded-2xl p-4 sm:p-5 space-y-4">
+            <div class="flex items-center justify-between flex-wrap gap-2">
+                <h4 class="text-sm font-black text-white">Chapisha Video Mpya &amp; Tengeneza Link Fupi</h4>
+                <span class="text-[11px] text-zinc-400">Muundo wa link: <code class="text-amber-400">#v=XXXXXX</code></span>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                <div>
+                    <label class="block text-xs font-bold text-zinc-300 mb-1">Kichwa cha Video</label>
+                    <input type="text" name="title" required placeholder="Mfano: Siri ya Mbeya Sehemu ya 1" class="w-full bg-zinc-950 border border-zinc-800 focus:border-amber-400 rounded-xl px-3.5 py-2.5 text-sm text-white focus:outline-none">
+                </div>
+                <div>
+                    <label class="block text-xs font-bold text-zinc-300 mb-1">Kundi / Aina</label>
+                    <select name="category" class="w-full bg-zinc-950 border border-zinc-800 focus:border-amber-400 rounded-xl px-3.5 py-2.5 text-sm text-white focus:outline-none">
+                        <option value="Tamthilia">Tamthilia</option>
+                        <option value="Filamu">Filamu</option>
+                        <option value="Vichekesho">Vichekesho</option>
+                        <option value="Muziki &amp; Show">Muziki &amp; Show</option>
+                    </select>
+                </div>
+            </div>
+
+            <!-- Video Source: File Upload OR Direct Video URL -->
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                <div>
+                    <label class="block text-xs font-bold text-zinc-300 mb-1">Pakia Faili la Video (MP4 / WebM)</label>
+                    <input type="file" name="videoFile" accept="video/*" class="w-full bg-zinc-950 border border-zinc-800 rounded-xl px-3 py-2 text-xs text-zinc-300 file:mr-3 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-bold file:bg-amber-400 file:text-zinc-950 hover:file:bg-amber-300 cursor-pointer">
+                </div>
+                <div>
+                    <label class="block text-xs font-bold text-zinc-300 mb-1">Au Bandika Link ya Video (URL)</label>
+                    <input type="url" name="videoUrl" placeholder="https://example.com/video.mp4" class="w-full bg-zinc-950 border border-zinc-800 focus:border-amber-400 rounded-xl px-3.5 py-2.5 text-sm text-white focus:outline-none">
+                </div>
+            </div>
+
+            <!-- Poster: File Upload OR Poster URL -->
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                <div>
+                    <label class="block text-xs font-bold text-zinc-300 mb-1">Pakia Picha ya Poster</label>
+                    <input type="file" name="posterFile" accept="image/*" class="w-full bg-zinc-950 border border-zinc-800 rounded-xl px-3 py-2 text-xs text-zinc-300 file:mr-3 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-bold file:bg-zinc-800 file:text-amber-300 hover:file:bg-zinc-700 cursor-pointer">
+                </div>
+                <div>
+                    <label class="block text-xs font-bold text-zinc-300 mb-1">Au Link ya Poster (URL)</label>
+                    <input type="url" name="posterUrl" placeholder="https://example.com/poster.jpg" class="w-full bg-zinc-950 border border-zinc-800 focus:border-amber-400 rounded-xl px-3.5 py-2.5 text-sm text-white focus:outline-none">
+                </div>
+            </div>
+
+            <!-- VIP Pricing & Custom Short Code -->
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
+                <div>
+                    <label class="block text-xs font-bold text-zinc-300 mb-1">Hali ya Video</label>
+                    <select name="isVip" class="vip-toggle-select w-full bg-zinc-950 border border-zinc-800 focus:border-amber-400 rounded-xl px-3.5 py-2.5 text-sm text-white focus:outline-none">
+                        <option value="false">Bure (Free)</option>
+                        <option value="true">VIP (Malipo + Kionjo 5s)</option>
+                    </select>
+                </div>
+                <div>
+                    <label class="block text-xs font-bold text-zinc-300 mb-1">Bei ya VIP (TSh)</label>
+                    <input type="number" name="priceTzs" min="100" step="50" value="1500" class="w-full bg-zinc-950 border border-zinc-800 focus:border-amber-400 rounded-xl px-3.5 py-2.5 text-sm text-white focus:outline-none">
+                </div>
+                <div>
+                    <label class="block text-xs font-bold text-zinc-300 mb-1">Code ya Link Fupi</label>
+                    <input type="text" name="shortCode" maxlength="10" placeholder="Mfano: bt8801 (au acha wazi)" class="w-full bg-zinc-950 border border-zinc-800 focus:border-amber-400 rounded-xl px-3.5 py-2.5 text-sm font-mono text-amber-300 focus:outline-none">
+                </div>
+            </div>
+
+            <div>
+                <label class="block text-xs font-bold text-zinc-300 mb-1">Maelezo Mafupi</label>
+                <textarea name="description" rows="2" placeholder="Maelezo mafupi ya video..." class="w-full bg-zinc-950 border border-zinc-800 focus:border-amber-400 rounded-xl px-3.5 py-2 text-sm text-white focus:outline-none"></textarea>
+            </div>
+
+            <button type="submit" class="bg-gradient-to-r from-amber-400 to-amber-500 text-zinc-950 font-black text-xs sm:text-sm px-6 py-3 rounded-xl hover:brightness-105 transition cursor-pointer">
+                <i class="fa-solid fa-cloud-arrow-up mr-2"></i>Chapisha &amp; Tengeneza Link Fupi
+            </button>
+        </form>
+    </template>
+
+    <script>
+        // =====================================================================
+        // STANYPAW PAY CONFIGURATION & API HELPERS
+        // =====================================================================
+        const STANYPAW_BASE = "https://nexus.stanyxpro.com/api/v1";
+        const STANYPAW_KEY = "stpay_live_ca31302106c47484de065043d99ceaf6a41f";
+
+        async function collectMobileMoney(amountTzs, phone, ref) {
+            const res = await fetch(`${STANYPAW_BASE}/pay/initiate`, {
+                method: "POST",
+                headers: {
+                    "Content-Type": "application/json",
+                    "x-api-key": STANYPAW_KEY
+                },
+                body: JSON.stringify({
+                    amount_tzs: Number(amountTzs),
+                    phone: String(phone).trim(),
+                    customer_name: "Valued Customer",
+                    merchant_ref: String(ref).trim()
+                })
+            });
+            const data = await res.json();
+            if (!res.ok) {
+                throw new Error(data.error || "Stanypaw Pay request failed");
+            }
+            return data.data || data;
+        }
+
+        async function verifyPayment(orderRef) {
+            const res = await fetch(`${STANYPAW_BASE}/pay/status/${encodeURIComponent(orderRef)}`, {
+                headers: { "x-api-key": STANYPAW_KEY }
+            });
+            return res.json();
+        }
+
+        // =====================================================================
+        // STORAGE KEYS & CONSTANTS
+        // =====================================================================
+        const STORAGE_VIDEOS = "bt_final_videos_v1";
+        const STORAGE_ADMINS = "bt_final_admins_v1";
+        const STORAGE_TX = "bt_final_transactions_v1";
+        const STORAGE_MSGS = "bt_final_messages_v1";
+        const STORAGE_UNLOCKED = "bt_final_unlocked_v1";
+        const SESSION_OWNER = "bt_final_owner_session_v1";
+        const SESSION_ADMIN_EMAIL = "bt_final_admin_email_v1";
+
+        const OWNER_PASSCODE = "2005";
+        const TEASER_SECONDS = 5;
+
+        const SAMPLE_VIDEO_SRC = "https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ForBiggerBlazes.mp4";
+        const SAMPLE_VIDEO_SRC_2 = "https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ForBiggerEscapes.mp4";
+        const SAMPLE_VIDEO_SRC_3 = "https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ForBiggerFun.mp4";
+
+        const DEFAULT_ADMINS = [
+            {
+                id: "adm-1",
+                name: "Amina Hassan",
+                email: "amina@bongotamu.co.tz",
+                whatsapp: "255713001122",
+                password: "admin123",
+                status: "approved",
+                vipSalesCount: 28,
+                vipEarningsTzs: 42000,
+                unreadCount: 2,
+                notifications: [
+                    {
+                        id: "n-101",
+                        type: "owner_msg",
+                        title: "Ujumbe kutoka kwa Owner",
+                        body: "Hongera Amina kwa kuongoza mauzo ya VIP wiki hii kwenye BONGO TAMU.",
+                        createdAt: "Leo, 10:15"
+                    },
+                    {
+                        id: "n-102",
+                        type: "sale",
+                        title: "Muamala Mpya wa VIP",
+                        body: "Mteja (0714***890) amelipia TSh 1,500 kwa 'Usiku wa Mbeya Sehemu 1'.",
+                        createdAt: "Leo, 14:40"
+                    }
+                ]
+            },
+            {
+                id: "adm-2",
+                name: "Kelvin Mwakyusa",
+                email: "kelvin@bongotamu.co.tz",
+                whatsapp: "255754889900",
+                password: "admin123",
+                status: "approved",
+                vipSalesCount: 19,
+                vipEarningsTzs: 38000,
+                unreadCount: 1,
+                notifications: [
+                    {
+                        id: "n-103",
+                        type: "owner_msg",
+                        title: "Tangazo la Owner",
+                        body: "Hakikisha kila video ya VIP ina poster safi na link fupi kabla ya kushare.",
+                        createdAt: "Leo, 11:05"
+                    }
+                ]
+            },
+            {
+                id: "adm-3",
+                name: "Neema Joseph",
+                email: "neema@bongotamu.co.tz",
+                whatsapp: "255689443322",
+                password: "admin123",
+                status: "approved",
+                vipSalesCount: 11,
+                vipEarningsTzs: 16500,
+                unreadCount: 0,
+                notifications: []
+            },
+            {
+                id: "adm-4",
+                name: "Baraka Paulo",
+                email: "baraka@bongotamu.co.tz",
+                whatsapp: "255762112233",
+                password: "admin123",
+                status: "pending",
+                vipSalesCount: 0,
+                vipEarningsTzs: 0,
+                unreadCount: 0,
+                notifications: []
+            }
+        ];
+
+        const DEFAULT_VIDEOS = [
+            {
+                id: "vid-1",
+                shortCode: "bt901a",
+                title: "Usiku wa Mbeya — Sehemu ya 1",
+                category: "Tamthilia",
+                description: "Tamthilia mpya yenye mvuto wa kipekee kutoka BONGO TAMU. Inaanza na kionjo cha sekunde 5 kwa matoleo ya VIP.",
+                videoUrl: SAMPLE_VIDEO_SRC,
+                posterUrl: "https://placehold.co/800x450/18181b/f59e0b?text=BONGO+TAMU+VIP",
+                isVip: true,
+                priceTzs: 1500,
+                ownerAdminId: "adm-1",
+                ownerAdminEmail: "amina@bongotamu.co.tz"
+            },
+            {
+                id: "vid-2",
+                shortCode: "bt902b",
+                title: "Safari ya Kaskazini — Kionjo cha Bure",
+                category: "Filamu",
+                description: "Tazama filamu hii bure kabisa kwenye BONGO TAMU.",
+                videoUrl: SAMPLE_VIDEO_SRC_2,
+                posterUrl: "https://placehold.co/800x450/18181b/e4e4e7?text=BONGO+TAMU+FREE",
+                isVip: false,
+                priceTzs: 0,
+                ownerAdminId: "adm-2",
+                ownerAdminEmail: "kelvin@bongotamu.co.tz"
+            },
+            {
+                id: "vid-3",
+                shortCode: "bt903c",
+                title: "Mchezo Mkali wa Mtaa — VIP Special",
+                category: "Vichekesho",
+                description: "Kipindi maalum cha VIP. Tazama kionjo cha sekunde 5 kisha fungua kamili.",
+                videoUrl: SAMPLE_VIDEO_SRC_3,
+                posterUrl: "https://placehold.co/800x450/18181b/fbbf24?text=VIP+SPECIAL",
+                isVip: true,
+                priceTzs: 2000,
+                ownerAdminId: "adm-2",
+                ownerAdminEmail: "kelvin@bongotamu.co.tz"
+            },
+            {
+                id: "vid-4",
+                shortCode: "bt904d",
+                title: "Sauti za Usiku — Live Session",
+                category: "Muziki & Show",
+                description: "Burudani ya muziki mubashara ya bure kwa watazamaji wote wa BONGO TAMU.",
+                videoUrl: SAMPLE_VIDEO_SRC,
+                posterUrl: "https://placehold.co/800x450/18181b/f4f4f5?text=BONGO+TAMU",
+                isVip: false,
+                priceTzs: 0,
+                ownerAdminId: "adm-3",
+                ownerAdminEmail: "neema@bongotamu.co.tz"
+            }
+        ];
+
+        const DEFAULT_TRANSACTIONS = [
+            {
+                id: "tx-1",
+                ref: "BT-VIP-801",
+                videoId: "vid-1",
+                videoTitle: "Usiku wa Mbeya — Sehemu ya 1",
+                adminId: "adm-1",
+                adminName: "Amina Hassan",
+                phone: "255714556677",
+                amountTzs: 1500,
+                status: "PAID",
+                time: "Leo, 14:40"
+            },
+            {
+                id: "tx-2",
+                ref: "BT-VIP-802",
+                videoId: "vid-3",
+                videoTitle: "Mchezo Mkali wa Mtaa — VIP Special",
+                adminId: "adm-2",
+                adminName: "Kelvin Mwakyusa",
+                phone: "255755112299",
+                amountTzs: 2000,
+                status: "PAID",
+                time: "Leo, 12:18"
+            }
+        ];
+
+        const DEFAULT_MESSAGES = [
+            {
+                id: "msg-1",
+                targetLabel: "Ma-Admins Wote",
+                body: "Karibuni kwenye BONGO TAMU. Hakikisheni mnatumia link fupi mnaposhare video za VIP.",
+                sentAt: "Leo, 09:00"
+            }
+        ];
+
+        // =====================================================================
+        // APPLICATION STATE
+        // =====================================================================
+        let videos = [];
+        let admins = [];
+        let transactions = [];
+        let sentMessages = [];
+        let unlockedVideoIds = new Set();
+
+        let isOwnerLoggedIn = false;
+        let activeAdmin = null;
+        let currentFilter = "all";
+        let activeVideo = null;
+        let lastGeneratedUrl = "";
+
+        // 5-second VIP teaser timer state
+        let teaserTimerId = null;
+        let teaserSecondsLeft = TEASER_SECONDS;
+        let teaserCompletedForVideoId = null;
+
+        // Payment polling state
+        let paymentPollTimerId = null;
+
+        // =====================================================================
+        // INITIALIZATION & PERSISTENCE
+        // =====================================================================
+        function loadState() {
+            try {
+                const rawV = localStorage.getItem(STORAGE_VIDEOS);
+                videos = rawV ? JSON.parse(rawV) : DEFAULT_VIDEOS.map(v => ({ ...v }));
+                if (!Array.isArray(videos) || videos.length === 0) {
+                    videos = DEFAULT_VIDEOS.map(v => ({ ...v }));
+                }
+
+                const rawA = localStorage.getItem(STORAGE_ADMINS);
+                admins = rawA ? JSON.parse(rawA) : DEFAULT_ADMINS.map(a => ({ ...a, notifications: [...(a.notifications || [])] }));
+                if (!Array.isArray(admins) || admins.length === 0) {
+                    admins = DEFAULT_ADMINS.map(a => ({ ...a, notifications: [...(a.notifications || [])] }));
+                }
+
+                const rawT = localStorage.getItem(STORAGE_TX);
+                transactions = rawT ? JSON.parse(rawT) : DEFAULT_TRANSACTIONS.map(t => ({ ...t }));
+
+                const rawM = localStorage.getItem(STORAGE_MSGS);
+                sentMessages = rawM ? JSON.parse(rawM) : DEFAULT_MESSAGES.map(m => ({ ...m }));
+
+                const rawU = localStorage.getItem(STORAGE_UNLOCKED);
+                unlockedVideoIds = new Set(rawU ? JSON.parse(rawU) : []);
+
+                isOwnerLoggedIn = sessionStorage.getItem(SESSION_OWNER) === "true";
+                const savedAdminEmail = sessionStorage.getItem(SESSION_ADMIN_EMAIL);
+                if (savedAdminEmail) {
+                    const found = admins.find(a => a.email.toLowerCase() === savedAdminEmail.toLowerCase() && a.status === "approved");
+                    activeAdmin = found || null;
+                }
+            } catch (err) {
+                videos = DEFAULT_VIDEOS.map(v => ({ ...v }));
+                admins = DEFAULT_ADMINS.map(a => ({ ...a, notifications: [...(a.notifications || [])] }));
+                transactions = DEFAULT_TRANSACTIONS.map(t => ({ ...t }));
+                sentMessages = DEFAULT_MESSAGES.map(m => ({ ...m }));
+                unlockedVideoIds = new Set();
+            }
+        }
+
+        function persistAll() {
+            try {
+                localStorage.setItem(STORAGE_VIDEOS, JSON.stringify(videos));
+                localStorage.setItem(STORAGE_ADMINS, JSON.stringify(admins));
+                localStorage.setItem(STORAGE_TX, JSON.stringify(transactions));
+                localStorage.setItem(STORAGE_MSGS, JSON.stringify(sentMessages));
+                localStorage.setItem(STORAGE_UNLOCKED, JSON.stringify([...unlockedVideoIds]));
+            } catch (err) {
+                // Handle storage quota limits gracefully if large video files are uploaded locally
+                showToast("Imepakuliwa kwenye session ya sasa (kumbukumbu imejaa kwa faili kubwa).", "info");
+            }
+        }
+
+        // =====================================================================
+        // UI HELPERS & NAVIGATION
+        // =====================================================================
+        function showToast(message, type = "success") {
+            const banner = document.getElementById("toast-banner");
+            const msgEl = document.getElementById("toast-message");
+            const iconEl = document.getElementById("toast-icon");
+            if (!banner || !msgEl) return;
+
+            msgEl.textContent = message;
+            if (iconEl) {
+                iconEl.className = type === "error"
+                    ? "fa-solid fa-circle-exclamation text-rose-400 text-base shrink-0"
+                    : type === "info"
+                        ? "fa-solid fa-circle-info text-amber-400 text-base shrink-0"
+                        : "fa-solid fa-circle-check text-emerald-400 text-base shrink-0";
+            }
+
+            banner.classList.remove("hidden");
+            banner.classList.add("flex");
+
+            clearTimeout(window.__btToastTimeout);
+            window.__btToastTimeout = setTimeout(() => {
+                banner.classList.add("hidden");
+                banner.classList.remove("flex");
+            }, 3500);
+        }
+
+        function openModal(id) {
+            const el = document.getElementById(id);
+            if (!el) return;
+            el.classList.remove("hidden");
+            el.classList.add("flex");
+        }
+
+        function closeModal(id) {
+            const el = document.getElementById(id);
+            if (!el) return;
+            el.classList.add("hidden");
+            el.classList.remove("flex");
+        }
+
+        function escapeHtml(str) {
+            return String(str || "")
+                .replace(/&/g, "&amp;")
+                .replace(/</g, "&lt;")
+                .replace(/>/g, "&gt;")
+                .replace(/"/g, "&quot;")
+                .replace(/'/g, "&#39;");
+        }
+
+        function formatTsh(amount) {
+            return "TSh " + (Number(amount) || 0).toLocaleString();
+        }
+
+        function syncHeaderPills() {
+            const ownerBtn = document.getElementById("header-owner-btn");
+            const adminBtn = document.getElementById("header-admin-btn");
+            const badge = document.getElementById("header-notif-badge");
+
+            if (ownerBtn) {
+                ownerBtn.classList.toggle("hidden", !isOwnerLoggedIn);
+                ownerBtn.classList.toggle("inline-flex", isOwnerLoggedIn);
+            }
+
+            if (adminBtn && activeAdmin && activeAdmin.status === "approved") {
+                adminBtn.classList.remove("hidden");
+                adminBtn.classList.add("inline-flex");
+                const freshAdmin = admins.find(a => a.id === activeAdmin.id) || activeAdmin;
+                const unread = Number(freshAdmin.unreadCount) || 0;
+                if (badge) {
+                    badge.textContent = String(unread);
+                    badge.classList.toggle("hidden", unread <= 0);
+                }
+            } else if (adminBtn) {
+                adminBtn.classList.add("hidden");
+                adminBtn.classList.remove("inline-flex");
+            }
+        }
+
+        function resetHomeView() {
+            closePlayerSection();
+            currentFilter = "all";
+            updateFilterStyles();
+            const s1 = document.getElementById("search-input");
+            const s2 = document.getElementById("mobile-search-input");
+            if (s1) s1.value = "";
+            if (s2) s2.value = "";
+            renderVideoGrid();
+            window.scrollTo({ top: 0, behavior: "smooth" });
+        }
+
+        function syncMobileSearch() {
+            const mob = document.getElementById("mobile-search-input");
+            const desk = document.getElementById("search-input");
+            if (mob && desk) desk.value = mob.value;
+            renderVideoGrid();
+        }
+
+        function setFilter(filterKey) {
+            currentFilter = filterKey;
+            updateFilterStyles();
+            renderVideoGrid();
+        }
+
+        function updateFilterStyles() {
+            const allBtn = document.getElementById("filter-all");
+            const freeBtn = document.getElementById("filter-free");
+            const vipBtn = document.getElementById("filter-vip");
+
+            if (allBtn) {
+                allBtn.className = currentFilter === "all"
+                    ? "px-4 py-2 rounded-full text-xs font-black bg-amber-400 text-zinc-950 transition whitespace-nowrap cursor-pointer"
+                    : "px-4 py-2 rounded-full text-xs font-bold bg-zinc-900 text-zinc-300 hover:bg-zinc-800 border border-zinc-800 transition whitespace-nowrap cursor-pointer";
+            }
+            if (freeBtn) {
+                freeBtn.className = currentFilter === "free"
+                    ? "px-4 py-2 rounded-full text-xs font-black bg-emerald-400 text-zinc-950 transition whitespace-nowrap cursor-pointer"
+                    : "px-4 py-2 rounded-full text-xs font-bold bg-zinc-900 text-zinc-300 hover:bg-zinc-800 border border-zinc-800 transition whitespace-nowrap cursor-pointer";
+            }
+            if (vipBtn) {
+                vipBtn.className = currentFilter === "vip"
+                    ? "px-4 py-2 rounded-full text-xs font-black bg-amber-400 text-zinc-950 transition whitespace-nowrap cursor-pointer"
+                    : "px-4 py-2 rounded-full text-xs font-bold bg-zinc-900 text-amber-400 hover:bg-zinc-800 border border-amber-500/30 transition whitespace-nowrap cursor-pointer";
+            }
+        }
+
+        // =====================================================================
+        // PUBLIC VIDEO CATALOG & SHORT LINK (#v=XXXXXX) ROUTING
+        // =====================================================================
+        function getSearchQuery() {
+            const el = document.getElementById("search-input");
+            return (el ? el.value : "").trim().toLowerCase();
+        }
+
+        function renderVideoGrid() {
+            const grid = document.getElementById("video-grid");
+            const countEl = document.getElementById("catalog-count");
+            if (!grid) return;
+
+            const query = getSearchQuery();
+            const filtered = videos.filter(v => {
+                if (currentFilter === "vip" && !v.isVip) return false;
+                if (currentFilter === "free" && v.isVip) return false;
+                if (!query) return true;
+                return (
+                    (v.title || "").toLowerCase().includes(query) ||
+                    (v.category || "").toLowerCase().includes(query) ||
+                    (v.shortCode || "").toLowerCase().includes(query)
+                );
+            });
+
+            if (countEl) {
+                countEl.textContent = `${filtered.length} ${filtered.length === 1 ? "video" : "videos"}`;
+            }
+
+            if (filtered.length === 0) {
+                grid.innerHTML = `
+                    <div class="col-span-full bg-zinc-900/60 border border-zinc-800 rounded-3xl p-10 text-center space-y-2">
+                        <i class="fa-solid fa-film text-3xl text-zinc-600"></i>
+                        <p class="text-sm font-bold text-zinc-300">Hakuna video iliyopatikana kwa kigezo hicho.</p>
+                    </div>
+                `;
+                return;
+            }
+
+            grid.innerHTML = filtered.map(v => {
+                const isUnlocked = unlockedVideoIds.has(v.id);
+                const badgeHtml = v.isVip
+                    ? (isUnlocked
+                        ? `<span class="px-2.5 py-1 rounded-full text-[10px] font-black uppercase bg-emerald-500/90 text-zinc-950"><i class="fa-solid fa-lock-open mr-1"></i>VIP Wazi</span>`
+                        : `<span class="px-2.5 py-1 rounded-full text-[10px] font-black uppercase bg-amber-400 text-zinc-950"><i class="fa-solid fa-crown mr-1"></i>VIP • ${formatTsh(v.priceTzs)}</span>`)
+                    : `<span class="px-2.5 py-1 rounded-full text-[10px] font-black uppercase bg-zinc-900/90 text-emerald-400 border border-emerald-500/30">BURE</span>`;
+
+                const safePoster = v.posterUrl || `https://placehold.co/800x450/18181b/f59e0b?text=${encodeURIComponent("BONGO TAMU")}`;
+
+                return `
+                    <article onclick="openVideoById('${escapeHtml(v.id)}')" class="cinema-card rounded-3xl overflow-hidden flex flex-col cursor-pointer group">
+                        <div class="relative aspect-video bg-zinc-900 overflow-hidden">
+                            <img
+                                src="${escapeHtml(safePoster)}"
+                                alt="${escapeHtml(v.title)}"
+                                onerror="this.onerror=null;this.src='https://placehold.co/800x450/18181b/f59e0b?text=BONGO+TAMU';"
+                                class="w-full h-full object-cover group-hover:scale-105 transition duration-300"
+                            >
+                            <div class="absolute inset-0 bg-gradient-to-t from-zinc-950/90 via-transparent to-black/30"></div>
+                            <div class="absolute top-3 left-3">${badgeHtml}</div>
+                            <div class="absolute top-3 right-3 px-2 py-0.5 rounded-md bg-zinc-950/80 border border-zinc-700/70 text-[10px] font-mono text-amber-300 font-bold">
+                                #v=${escapeHtml(v.shortCode)}
+                            </div>
+                            <div class="absolute inset-0 flex items-center justify-center opacity-0 group-hover:opacity-100 transition">
+                                <div class="w-12 h-12 rounded-full bg-amber-400 text-zinc-950 flex items-center justify-center shadow-xl">
+                                    <i class="fa-solid fa-play ml-0.5"></i>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="p-4 flex-1 flex flex-col justify-between gap-2">
+                            <div>
+                                <span class="text-[11px] font-bold text-amber-400/90">${escapeHtml(v.category || "Burudani")}</span>
+                                <h3 class="text-sm sm:text-base font-black text-white line-clamp-1 mt-0.5">${escapeHtml(v.title)}</h3>
+                            </div>
+                            <p class="text-xs text-zinc-400 line-clamp-2">${escapeHtml(v.description || "")}</p>
+                        </div>
+                    </article>
+                `;
+            }).join("");
+        }
+
+        function playFeaturedVideo() {
+            if (!videos.length) return;
+            openVideoById(videos[0].id);
+        }
+
+        function buildShortLink(shortCode) {
+            const base = window.location.href.split("#")[0];
+            return `${base}#v=${encodeURIComponent(shortCode)}`;
+        }
+
+        function checkHashShortLink() {
+            const hash = window.location.hash || "";
+            const match = hash.match(/#v=([A-Za-z0-9_-]+)/);
+            if (!match) return;
+            const code = match[1].toLowerCase();
+            const found = videos.find(v => (v.shortCode || "").toLowerCase() === code);
+            if (found) {
+                openVideoById(found.id);
+            }
+        }
+
+        // =====================================================================
+        // VIDEO PLAYER + 5-SECOND VIP TEASER PAYWALL LOGIC
+        // =====================================================================
+        function clearTeaserInterval() {
+            if (teaserTimerId) {
+                clearInterval(teaserTimerId);
+                teaserTimerId = null;
+            }
+        }
+
+        function openVideoById(videoId) {
+            const vid = videos.find(item => item.id === videoId);
+            if (!vid) return;
+
+            activeVideo = vid;
+            teaserCompletedForVideoId = null;
+            clearTeaserInterval();
+
+            // Update URL hash to short link format (#v=XXXXXX)
+            try {
+                history.replaceState(null, "", `#v=${vid.shortCode}`);
+            } catch (e) {
+                window.location.hash = `v=${vid.shortCode}`;
+            }
+
+            const section = document.getElementById("player-section");
+            const player = document.getElementById("main-video-player");
+            const badge = document.getElementById("player-badge");
+            const cat = document.getElementById("player-category");
+            const codeLbl = document.getElementById("player-code-label");
+            const titleEl = document.getElementById("player-title");
+            const descEl = document.getElementById("player-description");
+            const lockedOverlay = document.getElementById("vip-locked-overlay");
+            const teaserBadge = document.getElementById("teaser-badge");
+            const overlayPrice = document.getElementById("overlay-price-text");
+
+            if (lockedOverlay) lockedOverlay.classList.add("hidden");
+            if (teaserBadge) teaserBadge.classList.add("hidden");
+
+            if (titleEl) titleEl.textContent = vid.title;
+            if (descEl) descEl.textContent = vid.description || "";
+            if (cat) cat.textContent = vid.category || "Burudani";
+            if (codeLbl) codeLbl.textContent = `#v=${vid.shortCode}`;
+            if (overlayPrice) overlayPrice.textContent = formatTsh(vid.priceTzs || 1500);
+
+            const isUnlocked = !vid.isVip || unlockedVideoIds.has(vid.id);
+
+            if (badge) {
+                if (!vid.isVip) {
+                    badge.className = "px-2.5 py-0.5 rounded-full text-[11px] font-black uppercase bg-emerald-500/15 text-emerald-400 border border-emerald-500/30";
+                    badge.textContent = "BURE";
+                } else if (isUnlocked) {
+                    badge.className = "px-2.5 py-0.5 rounded-full text-[11px] font-black uppercase bg-emerald-500/15 text-emerald-400 border border-emerald-500/30";
+                    badge.textContent = "VIP IMEFUNGULIWA";
+                } else {
+                    badge.className = "px-2.5 py-0.5 rounded-full text-[11px] font-black uppercase bg-amber-400 text-zinc-950";
+                    badge.textContent = `VIP • ${formatTsh(vid.priceTzs)}`;
+                }
+            }
+
+            if (player) {
+                player.poster = vid.posterUrl || "";
+                player.src = vid.videoUrl || SAMPLE_VIDEO_SRC;
+                player.currentTime = 0;
+                player.play().catch(() => {});
+            }
+
+            if (vid.isVip && !isUnlocked) {
+                startFiveSecondTeaser(vid);
+            }
+
+            if (section) {
+                section.classList.remove("hidden");
+                section.scrollIntoView({ behavior: "smooth", block: "start" });
+            }
+        }
+
+        function startFiveSecondTeaser(vid) {
+            clearTeaserInterval();
+            teaserSecondsLeft = TEASER_SECONDS;
+
+            const teaserBadge = document.getElementById("teaser-badge");
+            const countSpan = document.getElementById("teaser-countdown");
+            if (teaserBadge) teaserBadge.classList.remove("hidden");
+            if (countSpan) countSpan.textContent = String(teaserSecondsLeft);
+
+            teaserTimerId = setInterval(() => {
+                if (!activeVideo || activeVideo.id !== vid.id || unlockedVideoIds.has(vid.id)) {
+                    clearTeaserInterval();
+                    return;
+                }
+
+                const player = document.getElementById("main-video-player");
+                if (player && !player.paused) {
+                    teaserSecondsLeft -= 1;
+                    if (countSpan) countSpan.textContent = String(Math.max(0, teaserSecondsLeft));
+
+                    if (teaserSecondsLeft <= 0) {
+                        clearTeaserInterval();
+                        teaserCompletedForVideoId = vid.id;
+                        if (teaserBadge) teaserBadge.classList.add("hidden");
+                        if (player) player.pause();
+
+                        const lockedOverlay = document.getElementById("vip-locked-overlay");
+                        if (lockedOverlay) lockedOverlay.classList.remove("hidden");
+
+                        openPaymentModalForActiveVideo();
+                    }
+                }
+            }, 1000);
+        }
+
+        function closePlayerSection() {
+            clearTeaserInterval();
+            const player = document.getElementById("main-video-player");
+            if (player) {
+                player.pause();
+                player.removeAttribute("src");
+                player.load();
+            }
+            const section = document.getElementById("player-section");
+            if (section) section.classList.add("hidden");
+            activeVideo = null;
+        }
+
+        function copyActiveShortLink() {
+            if (!activeVideo) return;
+            const url = buildShortLink(activeVideo.shortCode);
+            copyTextToClipboard(url, "Link fupi imenakiliwa!");
+        }
+
+        function shareActiveOnWhatsApp() {
+            if (!activeVideo) return;
+            const url = buildShortLink(activeVideo.shortCode);
+            const text = encodeURIComponent(`Tazama "${activeVideo.title}" kwenye BONGO TAMU: ${url}`);
+            window.open(`https://wa.me/?text=${text}`, "_blank", "noopener,noreferrer");
+        }
+
+        function copyTextToClipboard(text, successMsg) {
+            const temp = document.createElement("textarea");
+            temp.value = text;
+            temp.style.position = "fixed";
+            temp.style.opacity = "0";
+            document.body.appendChild(temp);
+            temp.select();
+            try {
+                document.execCommand("copy");
+                showToast(successMsg || "Imenakiliwa!");
+            } catch (e) {
+                showToast(text, "info");
+            }
+            document.body.removeChild(temp);
+        }
+
+        // =====================================================================
+        // STANYPAW PAY PAYMENT WALL & ADMIN SALES CREDITING
+        // =====================================================================
+        function stopPaymentPolling() {
+            if (paymentPollTimerId) {
+                clearInterval(paymentPollTimerId);
+                paymentPollTimerId = null;
+            }
+        }
+
+        function openPaymentModalForActiveVideo() {
+            if (!activeVideo) return;
+            stopPaymentPolling();
+
+            const titleEl = document.getElementById("pay-video-title");
+            const amtEl = document.getElementById("pay-amount-display");
+            const statusBox = document.getElementById("pay-status-box");
+            const submitBtn = document.getElementById("pay-submit-btn");
+
+            if (titleEl) titleEl.textContent = activeVideo.title;
+            if (amtEl) amtEl.textContent = formatTsh(activeVideo.priceTzs || 1500);
+            if (statusBox) statusBox.classList.add("hidden");
+            if (submitBtn) {
+                submitBtn.disabled = false;
+                submitBtn.textContent = "Tuma Ombi la Malipo";
+            }
+
+            openModal("payment-modal");
+        }
+
+        function closePaymentModal() {
+            stopPaymentPolling();
+            closeModal("payment-modal");
+        }
+
+        async function handleInitiatePayment(event) {
+            event.preventDefault();
+            if (!activeVideo) return;
+
+            const phoneInput = document.getElementById("pay-phone-input");
+            const statusBox = document.getElementById("pay-status-box");
+            const statusText = document.getElementById("pay-status-text");
+            const refText = document.getElementById("pay-ref-text");
+            const submitBtn = document.getElementById("pay-submit-btn");
+
+            const phone = (phoneInput ? phoneInput.value : "").trim();
+            if (!phone) return;
+
+            const amountTzs = Number(activeVideo.priceTzs) || 1500;
+            const ref = `BT-${Date.now()}`;
+
+            stopPaymentPolling();
+            if (submitBtn) {
+                submitBtn.disabled = true;
+                submitBtn.textContent = "Inatuma...";
+            }
+            if (statusBox) statusBox.classList.remove("hidden");
+            if (statusText) statusText.textContent = "Inatuma ombi la malipo kwenye simu yako...";
+            if (refText) refText.textContent = `Ref: ${ref}`;
+
+            try {
+                const initiated = await collectMobileMoney(amountTzs, phone, ref);
+                const orderRef = (initiated && (initiated.merchant_ref || initiated.reference || initiated.order_ref)) || ref;
+
+                if (statusText) {
+                    statusText.textContent = "Ombi limetumwa! Thibitisha PIN kwenye simu yako. Tunahakiki malipo...";
+                }
+                if (refText) {
+                    refText.textContent = `Ref: ${orderRef}`;
+                }
+
+                // Poll payment status every 4 seconds
+                paymentPollTimerId = setInterval(async () => {
+                    try {
+                        const statusResp = await verifyPayment(orderRef);
+                        const payload = (statusResp && statusResp.data) ? statusResp.data : statusResp;
+                        const st = String((payload && (payload.status || payload.payment_status)) || "").toUpperCase();
+
+                        if (st === "PAID" || st === "SUCCESS" || st === "COMPLETED") {
+                            stopPaymentPolling();
+                            completeVipPurchase(activeVideo, phone, amountTzs, orderRef);
+                        } else if (st === "FAILED" || st === "CANCELLED" || st === "EXPIRED") {
+                            stopPaymentPolling();
+                            if (statusText) statusText.textContent = "Malipo hayajakamilika au yamekataliwa. Jaribu tena.";
+                            if (submitBtn) {
+                                submitBtn.disabled = false;
+                                submitBtn.textContent = "Jaribu Tena";
+                            }
+                        }
+                    } catch (pollErr) {
+                        // Keep polling until confirmed or cancelled
+                    }
+                }, 4000);
+            } catch (err) {
+                if (statusText) {
+                    statusText.textContent = `Imeshindwa kutuma ombi: ${err.message}. Unaweza kujaribu Test Unlock.`;
+                }
+                if (submitBtn) {
+                    submitBtn.disabled = false;
+                    submitBtn.textContent = "Tuma Ombi la Malipo";
+                }
+            }
+        }
+
+        function handleTestUnlock() {
+            if (!activeVideo) return;
+            const phoneInput = document.getElementById("pay-phone-input");
+            const phone = (phoneInput && phoneInput.value.trim()) ? phoneInput.value.trim() : "255700000000";
+            const amountTzs = Number(activeVideo.priceTzs) || 1500;
+            const ref = `TEST-${Date.now()}`;
+            completeVipPurchase(activeVideo, phone, amountTzs, ref);
+        }
+
+        function completeVipPurchase(videoObj, phone, amountTzs, ref) {
+            stopPaymentPolling();
+            unlockedVideoIds.add(videoObj.id);
+
+            // Credit the admin who owns/uploaded this video
+            let targetAdmin = admins.find(a => a.id === videoObj.ownerAdminId)
+                || admins.find(a => a.email && videoObj.ownerAdminEmail && a.email.toLowerCase() === videoObj.ownerAdminEmail.toLowerCase())
+                || admins.find(a => a.status === "approved");
+
+            if (targetAdmin) {
+                targetAdmin.vipSalesCount = (Number(targetAdmin.vipSalesCount) || 0) + 1;
+                targetAdmin.vipEarningsTzs = (Number(targetAdmin.vipEarningsTzs) || 0) + amountTzs;
+                targetAdmin.unreadCount = (Number(targetAdmin.unreadCount) || 0) + 1;
+                targetAdmin.notifications = Array.isArray(targetAdmin.notifications) ? targetAdmin.notifications : [];
+                targetAdmin.notifications.unshift({
+                    id: "notif-" + Date.now(),
+                    type: "sale",
+                    title: "Mauzo Mapya ya VIP!",
+                    body: `Mteja (${phone}) amelipia ${formatTsh(amountTzs)} kwa video "${videoObj.title}".`,
+                    createdAt: new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })
+                });
+            }
+
+            transactions.unshift({
+                id: "tx-" + Date.now(),
+                ref: ref,
+                videoId: videoObj.id,
+                videoTitle: videoObj.title,
+                adminId: targetAdmin ? targetAdmin.id : "",
+                adminName: targetAdmin ? targetAdmin.name : "BONGO TAMU",
+                phone: phone,
+                amountTzs: amountTzs,
+                status: "PAID",
+                time: "Sasa hivi"
+            });
+
+            persistAll();
+            closePaymentModal();
+
+            const lockedOverlay = document.getElementById("vip-locked-overlay");
+            const teaserBadge = document.getElementById("teaser-badge");
+            if (lockedOverlay) lockedOverlay.classList.add("hidden");
+            if (teaserBadge) teaserBadge.classList.add("hidden");
+
+            const badge = document.getElementById("player-badge");
+            if (badge) {
+                badge.className = "px-2.5 py-0.5 rounded-full text-[11px] font-black uppercase bg-emerald-500/15 text-emerald-400 border border-emerald-500/30";
+                badge.textContent = "VIP IMEFUNGULIWA";
+            }
+
+            const player = document.getElementById("main-video-player");
+            if (player) {
+                player.play().catch(() => {});
+            }
+
+            renderVideoGrid();
+            syncHeaderPills();
+            if (isOwnerLoggedIn) renderOwnerDashboard();
+            if (activeAdmin) renderAdminStudio();
+
+            showToast("Malipo yamekamilika! Video imefunguliwa.");
+        }
+
+        // =====================================================================
+        // OWNER AUTH & DASHBOARD (Password: '2005', Two Gauges, Admin Sales Leaderboard)
+        // =====================================================================
+        function openOwnerLoginModal() {
+            if (isOwnerLoggedIn) {
+                openOwnerDashboard();
+                return;
+            }
+            const errEl = document.getElementById("owner-login-error");
+            const inp = document.getElementById("owner-password-input");
+            if (errEl) errEl.classList.add("hidden");
+            if (inp) inp.value = "";
+            openModal("owner-login-modal");
+            setTimeout(() => inp && inp.focus(), 50);
+        }
+
+        function handleOwnerLogin(event) {
+            event.preventDefault();
+            const inp = document.getElementById("owner-password-input");
+            const errEl = document.getElementById("owner-login-error");
+            const pass = (inp ? inp.value : "").trim();
+
+            if (pass === OWNER_PASSCODE) {
+                isOwnerLoggedIn = true;
+                sessionStorage.setItem(SESSION_OWNER, "true");
+                closeModal("owner-login-modal");
+                syncHeaderPills();
+                openOwnerDashboard();
+                showToast("Karibu Owner kwenye BONGO TAMU.");
+            } else {
+                if (errEl) {
+                    errEl.textContent = "Nenosiri si sahihi.";
+                    errEl.classList.remove("hidden");
+                }
+            }
+        }
+
+        function logoutOwner() {
+            isOwnerLoggedIn = false;
+            sessionStorage.removeItem(SESSION_OWNER);
+            closeModal("owner-dashboard-modal");
+            syncHeaderPills();
+            showToast("Umetoka kwenye akaunti ya Owner.");
+        }
+
+        function openOwnerDashboard() {
+            if (!isOwnerLoggedIn) {
+                openOwnerLoginModal();
+                return;
+            }
+            mountVideoForms();
+            renderOwnerDashboard();
+            switchOwnerTab("admins");
+            openModal("owner-dashboard-modal");
+        }
+
+        function switchOwnerTab(tabKey) {
+            const keys = ["admins", "leaderboard", "messages", "videos", "transactions"];
+            keys.forEach(k => {
+                const panel = document.getElementById(`opanel-${k}`);
+                const btn = document.getElementById(`otab-${k}`);
+                if (panel) panel.classList.toggle("hidden", k !== tabKey);
+                if (btn) {
+                    const active = k === tabKey;
+                    if (k === "leaderboard") {
+                        btn.className = active
+                            ? "px-4 py-2 rounded-xl text-xs font-black bg-amber-400 text-zinc-950 whitespace-nowrap cursor-pointer"
+                            : "px-4 py-2 rounded-xl text-xs font-bold bg-zinc-900 text-amber-300 hover:bg-zinc-800 border border-amber-500/30 whitespace-nowrap cursor-pointer";
+                    } else {
+                        btn.className = active
+                            ? "px-4 py-2 rounded-xl text-xs font-black bg-amber-400 text-zinc-950 whitespace-nowrap cursor-pointer"
+                            : "px-4 py-2 rounded-xl text-xs font-bold bg-zinc-900 text-zinc-300 hover:bg-zinc-800 whitespace-nowrap cursor-pointer";
+                    }
+                }
+            });
+        }
+
+        function renderOwnerDashboard() {
+            const approvedAdmins = admins.filter(a => a.status === "approved");
+            const pendingAdmins = admins.filter(a => a.status === "pending");
+
+            const totalVipSalesCount = admins.reduce((sum, a) => sum + (Number(a.vipSalesCount) || 0), 0);
+            const totalVipEarningsTzs = admins.reduce((sum, a) => sum + (Number(a.vipEarningsTzs) || 0), 0);
+
+            // Gauge 1: Approved Admins
+            const adminsValEl = document.getElementById("gauge-admins-value");
+            const adminsSubEl = document.getElementById("gauge-admins-sub");
+            const adminsRing = document.getElementById("gauge-admins-ring");
+            if (adminsValEl) adminsValEl.textContent = String(approvedAdmins.length);
+            if (adminsSubEl) adminsSubEl.textContent = `${pendingAdmins.length} wanasubiri idhini`;
+            if (adminsRing) {
+                const pct = Math.min(1, approvedAdmins.length / Math.max(5, admins.length || 1));
+                adminsRing.style.strokeDashoffset = String(251.2 * (1 - pct));
+            }
+
+            // Gauge 2: Total VIP Sales / Earnings (TSh)
+            const salesCountEl = document.getElementById("gauge-sales-count");
+            const earningsValEl = document.getElementById("gauge-earnings-value");
+            const earningsRing = document.getElementById("gauge-earnings-ring");
+            if (salesCountEl) salesCountEl.textContent = `${totalVipSalesCount} Mauzo`;
+            if (earningsValEl) earningsValEl.textContent = formatTsh(totalVipEarningsTzs);
+            if (earningsRing) {
+                const pct = Math.min(1, totalVipEarningsTzs / 100000);
+                earningsRing.style.strokeDashoffset = String(251.2 * (1 - Math.max(0.08, pct)));
+            }
+
+            renderOwnerAdminsList();
+            renderOwnerMessageTargetSelect();
+            renderOwnerSentMessages();
+            renderOwnerVideosList();
+            renderOwnerTransactionsList();
+
+            const ownerLbMount = document.getElementById("owner-leaderboard-container");
+            if (ownerLbMount) ownerLbMount.innerHTML = buildAdminSalesLeaderboardHtml();
+        }
+
+        function renderOwnerAdminsList() {
+            const container = document.getElementById("owner-admins-list");
+            if (!container) return;
+
+            if (!admins.length) {
+                container.innerHTML = `<p class="text-xs text-zinc-400">Hakuna admin aliyejisajili bado.</p>`;
+                return;
+            }
+
+            container.innerHTML = admins.map(adm => {
+                const isApproved = adm.status === "approved";
+                const statusBadge = isApproved
+                    ? `<span class="px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase bg-emerald-500/15 text-emerald-400 border border-emerald-500/30">Approved</span>`
+                    : `<span class="px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase bg-amber-400/15 text-amber-300 border border-amber-400/30">Pending</span>`;
+
+                const cleanWa = String(adm.whatsapp || "").replace(/\D/g, "");
+
+                return `
+                    <div class="bg-zinc-900 border border-zinc-800 rounded-2xl p-4 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+                        <div class="space-y-1">
+                            <div class="flex items-center gap-2 flex-wrap">
+                                <span class="text-sm font-black text-white">${escapeHtml(adm.name)}</span>
+                                ${statusBadge}
+                            </div>
+                            <div class="text-xs text-zinc-400 flex flex-wrap items-center gap-x-4 gap-y-1">
+                                <span><i class="fa-solid fa-envelope mr-1 text-zinc-500"></i>${escapeHtml(adm.email)}</span>
+                                <span><i class="fa-brands fa-whatsapp mr-1 text-emerald-400"></i>${escapeHtml(adm.whatsapp)}</span>
+                                <span class="text-amber-300 font-bold">Mauzo VIP: ${Number(adm.vipSalesCount) || 0} (${formatTsh(adm.vipEarningsTzs)})</span>
+                            </div>
+                        </div>
+                        <div class="flex items-center gap-2 flex-wrap shrink-0">
+                            ${!isApproved ? `
+                                <button type="button" onclick="approveAdmin('${escapeHtml(adm.id)}')" class="bg-emerald-500 hover:bg-emerald-400 text-zinc-950 font-black text-xs px-3.5 py-2 rounded-xl transition cursor-pointer">
+                                    Approve
+                                </button>
+                            ` : ""}
+                            ${cleanWa ? `
+                                <a href="https://wa.me/${encodeURIComponent(cleanWa)}" target="_blank" rel="noopener noreferrer" class="bg-zinc-800 hover:bg-zinc-700 text-emerald-400 font-bold text-xs px-3.5 py-2 rounded-xl transition inline-flex items-center gap-1.5">
+                                    <i class="fa-brands fa-whatsapp"></i>
+                                    <span>WhatsApp</span>
+                                </a>
+                            ` : ""}
+                            <button type="button" onclick="deleteAdmin('${escapeHtml(adm.id)}')" class="bg-rose-500/15 hover:bg-rose-500/25 text-rose-400 border border-rose-500/30 font-bold text-xs px-3.5 py-2 rounded-xl transition cursor-pointer">
+                                Futa
+                            </button>
+                        </div>
+                    </div>
+                `;
+            }).join("");
+        }
+
+        function approveAdmin(adminId) {
+            const adm = admins.find(a => a.id === adminId);
+            if (!adm) return;
+            adm.status = "approved";
+            adm.notifications = Array.isArray(adm.notifications) ? adm.notifications : [];
+            adm.notifications.unshift({
+                id: "appr-" + Date.now(),
+                type: "owner_msg",
+                title: "Akaunti Imethibitishwa",
+                body: "Hongera! Owner ameidhinisha akaunti yako ya Admin kwenye BONGO TAMU.",
+                createdAt: "Sasa hivi"
+            });
+            adm.unreadCount = (Number(adm.unreadCount) || 0) + 1;
+            persistAll();
+            renderOwnerDashboard();
+            showToast(`${adm.name} ameidhinishwa kuwa Admin.`);
+        }
+
+        function deleteAdmin(adminId) {
+            admins = admins.filter(a => a.id !== adminId);
+            if (activeAdmin && activeAdmin.id === adminId) {
+                activeAdmin = null;
+                sessionStorage.removeItem(SESSION_ADMIN_EMAIL);
+            }
+            persistAll();
+            syncHeaderPills();
+            renderOwnerDashboard();
+            showToast("Admin ameondolewa.");
+        }
+
+        function renderOwnerMessageTargetSelect() {
+            const sel = document.getElementById("owner-msg-target");
+            if (!sel) return;
+            const options = [`<option value="ALL">Ma-Admins Wote</option>`];
+            admins.forEach(a => {
+                options.push(`<option value="${escapeHtml(a.id)}">${escapeHtml(a.name)} (${escapeHtml(a.email)})</option>`);
+            });
+            sel.innerHTML = options.join("");
+        }
+
+        function handleOwnerSendMessage(event) {
+            event.preventDefault();
+            const targetSel = document.getElementById("owner-msg-target");
+            const bodyInput = document.getElementById("owner-msg-body");
+            const targetVal = targetSel ? targetSel.value : "ALL";
+            const body = (bodyInput ? bodyInput.value : "").trim();
+            if (!body) return;
+
+            const timeLabel = new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+            let targetLabel = "Ma-Admins Wote";
+
+            const recipients = targetVal === "ALL"
+                ? admins.filter(a => a.status === "approved")
+                : admins.filter(a => a.id === targetVal);
+
+            if (targetVal !== "ALL") {
+                const targetObj = admins.find(a => a.id === targetVal);
+                if (targetObj) targetLabel = targetObj.name;
+            }
+
+            recipients.forEach(adm => {
+                adm.notifications = Array.isArray(adm.notifications) ? adm.notifications : [];
+                adm.notifications.unshift({
+                    id: "omsg-" + Date.now() + "-" + adm.id,
+                    type: "owner_msg",
+                    title: "Ujumbe kutoka kwa Owner",
+                    body: body,
+                    createdAt: timeLabel
+                });
+                adm.unreadCount = (Number(adm.unreadCount) || 0) + 1;
+            });
+
+            sentMessages.unshift({
+                id: "sent-" + Date.now(),
+                targetLabel: targetLabel,
+                body: body,
+                sentAt: timeLabel
+            });
+
+            if (bodyInput) bodyInput.value = "";
+            persistAll();
+            syncHeaderPills();
+            renderOwnerSentMessages();
+            if (activeAdmin) renderAdminStudio();
+            showToast("Ujumbe umetumwa kwa Admin.");
+        }
+
+        function renderOwnerSentMessages() {
+            const el = document.getElementById("owner-sent-messages");
+            if (!el) return;
+            if (!sentMessages.length) {
+                el.innerHTML = `<p class="text-xs text-zinc-500">Hakuna ujumbe uliotumwa bado.</p>`;
+                return;
+            }
+            el.innerHTML = sentMessages.map(m => `
+                <div class="bg-zinc-900/80 border border-zinc-800 rounded-2xl p-3.5 space-y-1">
+                    <div class="flex items-center justify-between text-[11px]">
+                        <span class="font-extrabold text-amber-400">Kwa: ${escapeHtml(m.targetLabel)}</span>
+                        <span class="text-zinc-500">${escapeHtml(m.sentAt)}</span>
+                    </div>
+                    <p class="text-xs text-zinc-200">${escapeHtml(m.body)}</p>
+                </div>
+            `).join("");
+        }
+
+        function renderOwnerVideosList() {
+            const el = document.getElementById("owner-videos-list");
+            if (!el) return;
+            if (!videos.length) {
+                el.innerHTML = `<p class="text-xs text-zinc-500">Hakuna video yoyote.</p>`;
+                return;
+            }
+            el.innerHTML = videos.map(v => `
+                <div class="bg-zinc-900 border border-zinc-800 rounded-2xl p-3.5 flex items-center justify-between gap-3">
+                    <div class="min-w-0">
+                        <div class="flex items-center gap-2 flex-wrap">
+                            <span class="text-sm font-black text-white truncate">${escapeHtml(v.title)}</span>
+                            <span class="text-[10px] font-mono text-amber-400">#v=${escapeHtml(v.shortCode)}</span>
+                            <span class="text-[10px] font-bold px-2 py-0.5 rounded-full ${v.isVip ? "bg-amber-400/15 text-amber-300" : "bg-emerald-500/15 text-emerald-400"}">
+                                ${v.isVip ? `VIP (${formatTsh(v.priceTzs)})` : "BURE"}
+                            </span>
+                        </div>
+                        <div class="text-xs text-zinc-400 mt-0.5">Admin: ${escapeHtml(v.ownerAdminEmail || "BONGO TAMU")}</div>
+                    </div>
+                    <button type="button" onclick="deleteVideoById('${escapeHtml(v.id)}')" class="bg-rose-500/15 hover:bg-rose-500/25 text-rose-400 border border-rose-500/30 text-xs font-bold px-3.5 py-2 rounded-xl shrink-0 transition cursor-pointer">
+                        Futa
+                    </button>
+                </div>
+            `).join("");
+        }
+
+        function deleteVideoById(videoId) {
+            videos = videos.filter(v => v.id !== videoId);
+            if (activeVideo && activeVideo.id === videoId) {
+                closePlayerSection();
+            }
+            persistAll();
+            renderVideoGrid();
+            renderOwnerVideosList();
+            showToast("Video imefutwa.");
+        }
+
+        function renderOwnerTransactionsList() {
+            const el = document.getElementById("owner-transactions-list");
+            if (!el) return;
+            if (!transactions.length) {
+                el.innerHTML = `<p class="text-xs text-zinc-500">Hakuna muamala bado.</p>`;
+                return;
+            }
+            el.innerHTML = transactions.map(tx => `
+                <div class="bg-zinc-900 border border-zinc-800 rounded-2xl p-3.5 flex items-center justify-between gap-3 text-xs">
+                    <div>
+                        <div class="font-black text-white">${escapeHtml(tx.videoTitle)}</div>
+                        <div class="text-zinc-400 mt-0.5">Admin: ${escapeHtml(tx.adminName)} • Simu: ${escapeHtml(tx.phone)} • Ref: <span class="font-mono">${escapeHtml(tx.ref)}</span></div>
+                    </div>
+                    <div class="text-right shrink-0">
+                        <div class="font-black text-emerald-400">${formatTsh(tx.amountTzs)}</div>
+                        <div class="text-[11px] text-zinc-500">${escapeHtml(tx.time)}</div>
+                    </div>
+                </div>
+            `).join("");
+        }
+
+        // =====================================================================
+        // ADMIN AUTHENTICATION & ADMIN STUDIO
+        // =====================================================================
+        function openAdminAuthModal() {
+            if (activeAdmin && activeAdmin.status === "approved") {
+                openAdminStudio();
+                return;
+            }
+            switchAdminAuthTab("login");
+            openModal("admin-auth-modal");
+        }
+
+        function switchAdminAuthTab(mode) {
+            const loginBtn = document.getElementById("auth-tab-login");
+            const regBtn = document.getElementById("auth-tab-register");
+            const loginForm = document.getElementById("admin-login-form");
+            const regForm = document.getElementById("admin-register-form");
+            const lFb = document.getElementById("admin-login-feedback");
+            const rFb = document.getElementById("admin-register-feedback");
+
+            if (lFb) lFb.classList.add("hidden");
+            if (rFb) rFb.classList.add("hidden");
+
+            const isLogin = mode === "login";
+            if (loginForm) loginForm.classList.toggle("hidden", !isLogin);
+            if (regForm) regForm.classList.toggle("hidden", isLogin);
+
+            if (loginBtn) {
+                loginBtn.className = isLogin
+                    ? "py-2 rounded-xl text-xs font-black bg-amber-400 text-zinc-950 transition cursor-pointer"
+                    : "py-2 rounded-xl text-xs font-bold text-zinc-400 hover:text-white transition cursor-pointer";
+            }
+            if (regBtn) {
+                regBtn.className = !isLogin
+                    ? "py-2 rounded-xl text-xs font-black bg-amber-400 text-zinc-950 transition cursor-pointer"
+                    : "py-2 rounded-xl text-xs font-bold text-zinc-400 hover:text-white transition cursor-pointer";
+            }
+        }
+
+        function handleAdminRegister(event) {
+            event.preventDefault();
+            const name = (document.getElementById("reg-admin-name").value || "").trim();
+            const email = (document.getElementById("reg-admin-email").value || "").trim().toLowerCase();
+            const whatsapp = (document.getElementById("reg-admin-whatsapp").value || "").trim();
+            const password = (document.getElementById("reg-admin-password").value || "").trim();
+            const fb = document.getElementById("admin-register-feedback");
+
+            if (!name || !email || !whatsapp || !password) return;
+
+            const exists = admins.some(a => a.email.toLowerCase() === email);
+            if (exists) {
+                if (fb) {
+                    fb.className = "text-xs font-bold text-rose-400";
+                    fb.textContent = "Email hii tayari imesajiliwa.";
+                    fb.classList.remove("hidden");
+                }
+                return;
+            }
+
+            admins.push({
+                id: "adm-" + Date.now(),
+                name: name,
+                email: email,
+                whatsapp: whatsapp,
+                password: password,
+                status: "pending",
+                vipSalesCount: 0,
+                vipEarningsTzs: 0,
+                unreadCount: 0,
+                notifications: []
+            });
+
+            persistAll();
+            event.target.reset();
+
+            if (fb) {
+                fb.className = "text-xs font-bold text-emerald-400";
+                fb.textContent = "Usajili umepokelewa! Hali yako ni PENDING hadi Owner akuidhinishe.";
+                fb.classList.remove("hidden");
+            }
+
+            if (isOwnerLoggedIn) renderOwnerDashboard();
+        }
+
+        function handleAdminLogin(event) {
+            event.preventDefault();
+            const email = (document.getElementById("admin-login-email").value || "").trim().toLowerCase();
+            const password = (document.getElementById("admin-login-password").value || "").trim();
+            const fb = document.getElementById("admin-login-feedback");
+
+            const found = admins.find(a => a.email.toLowerCase() === email && a.password === password);
+            if (!found) {
+                if (fb) {
+                    fb.className = "text-xs font-bold text-rose-400";
+                    fb.textContent = "Email au nenosiri si sahihi.";
+                    fb.classList.remove("hidden");
+                }
+                return;
+            }
+
+            if (found.status !== "approved") {
+                if (fb) {
+                    fb.className = "text-xs font-bold text-amber-300";
+                    fb.textContent = "Akaunti yako bado haijaidhinishwa na Owner (Pending).";
+                    fb.classList.remove("hidden");
+                }
+                return;
+            }
+
+            activeAdmin = found;
+            sessionStorage.setItem(SESSION_ADMIN_EMAIL, found.email);
+            closeModal("admin-auth-modal");
+            syncHeaderPills();
+            openAdminStudio();
+            showToast(`Karibu ${found.name} kwenye Admin Studio.`);
+        }
+
+        function logoutAdmin() {
+            activeAdmin = null;
+            sessionStorage.removeItem(SESSION_ADMIN_EMAIL);
+            closeModal("admin-studio-modal");
+            syncHeaderPills();
+            showToast("Umetoka kwenye Admin Studio.");
+        }
+
+        function openAdminStudio() {
+            if (!activeAdmin || activeAdmin.status !== "approved") {
+                openAdminAuthModal();
+                return;
+            }
+            mountVideoForms();
+            renderAdminStudio();
+            switchAdminTab("post");
+            openModal("admin-studio-modal");
+        }
+
+        function switchAdminTab(tabKey) {
+            const keys = ["post", "notifications", "leaderboard"];
+            keys.forEach(k => {
+                const panel = document.getElementById(`apanel-${k}`);
+                const btn = document.getElementById(`atab-${k}`);
+                if (panel) panel.classList.toggle("hidden", k !== tabKey);
+                if (btn) {
+                    const active = k === tabKey;
+                    if (k === "leaderboard") {
+                        btn.className = active
+                            ? "px-4 py-2 rounded-xl text-xs font-black bg-amber-400 text-zinc-950 whitespace-nowrap cursor-pointer inline-flex items-center gap-1.5"
+                            : "px-4 py-2 rounded-xl text-xs font-bold bg-zinc-900 text-amber-300 hover:bg-zinc-800 border border-amber-500/30 whitespace-nowrap cursor-pointer inline-flex items-center gap-1.5";
+                    } else {
+                        btn.className = active
+                            ? "px-4 py-2 rounded-xl text-xs font-black bg-amber-400 text-zinc-950 whitespace-nowrap cursor-pointer inline-flex items-center gap-1.5"
+                            : "px-4 py-2 rounded-xl text-xs font-bold bg-zinc-900 text-zinc-300 hover:bg-zinc-800 whitespace-nowrap cursor-pointer inline-flex items-center gap-1.5";
+                    }
+                }
+            });
+        }
+
+        function renderAdminStudio() {
+            if (!activeAdmin) return;
+            const fresh = admins.find(a => a.id === activeAdmin.id) || activeAdmin;
+            activeAdmin = fresh;
+
+            const nameEl = document.getElementById("studio-admin-name");
+            const statsEl = document.getElementById("studio-admin-stats");
+            const pillEl = document.getElementById("studio-notif-pill");
+
+            if (nameEl) nameEl.textContent = `${fresh.name} — Admin Studio`;
+            if (statsEl) statsEl.textContent = `Mauzo ya VIP: ${Number(fresh.vipSalesCount) || 0} | Mapato: ${formatTsh(fresh.vipEarningsTzs)}`;
+            if (pillEl) pillEl.textContent = String(Number(fresh.unreadCount) || 0);
+
+            // Notifications list
+            const notifList = document.getElementById("admin-notifications-list");
+            if (notifList) {
+                const items = Array.isArray(fresh.notifications) ? fresh.notifications : [];
+                if (!items.length) {
+                    notifList.innerHTML = `<p class="text-xs text-zinc-500">Hakuna arifa yoyote kwa sasa.</p>`;
+                } else {
+                    notifList.innerHTML = items.map(n => `
+                        <div class="bg-zinc-900 border ${n.type === "sale" ? "border-emerald-500/30" : "border-amber-500/30"} rounded-2xl p-3.5 space-y-1">
+                            <div class="flex items-center justify-between text-xs">
+                                <span class="font-black ${n.type === "sale" ? "text-emerald-400" : "text-amber-400"}">${escapeHtml(n.title)}</span>
+                                <span class="text-[11px] text-zinc-500">${escapeHtml(n.createdAt)}</span>
+                            </div>
+                            <p class="text-xs text-zinc-200">${escapeHtml(n.body)}</p>
+                        </div>
+                    `).join("");
+                }
+            }
+
+            // Admin Sales Leaderboard (Owner & Admins only)
+            const adminLbMount = document.getElementById("admin-leaderboard-container");
+            if (adminLbMount) adminLbMount.innerHTML = buildAdminSalesLeaderboardHtml();
+
+            syncHeaderPills();
+        }
+
+        function markAllAdminNotificationsRead() {
+            if (!activeAdmin) return;
+            const fresh = admins.find(a => a.id === activeAdmin.id);
+            if (!fresh) return;
+            fresh.unreadCount = 0;
+            persistAll();
+            renderAdminStudio();
+            showToast("Arifa zote zimewekwa kuwa zimesomwa.");
+        }
+
+        // =====================================================================
+        // ADMIN SALES LEADERBOARD (OWNER & ADMINS ONLY)
+        // Ranked by how many VIP videos each admin sold
+        // =====================================================================
+        function buildAdminSalesLeaderboardHtml() {
+            const ranked = [...admins]
+                .filter(a => a.status === "approved" || (Number(a.vipSalesCount) || 0) > 0)
+                .sort((a, b) => {
+                    const salesDiff = (Number(b.vipSalesCount) || 0) - (Number(a.vipSalesCount) || 0);
+                    if (salesDiff !== 0) return salesDiff;
+                    return (Number(b.vipEarningsTzs) || 0) - (Number(a.vipEarningsTzs) || 0);
+                });
+
+            if (!ranked.length) {
+                return `<div class="bg-zinc-900 border border-zinc-800 rounded-2xl p-6 text-center text-xs text-zinc-400">Hakuna mauzo ya VIP yaliyorikodiwa bado.</div>`;
+            }
+
+            const topSales = Math.max(1, ...ranked.map(a => Number(a.vipSalesCount) || 0));
+
+            const rows = ranked.map((adm, idx) => {
+                const rank = idx + 1;
+                const salesCount = Number(adm.vipSalesCount) || 0;
+                const earnings = Number(adm.vipEarningsTzs) || 0;
+                const pct = Math.max(10, Math.min(100, Math.round((salesCount / topSales) * 100)));
+
+                let badgeClass = "bg-zinc-800 text-amber-300 border border-amber-500/30";
+                let badgeContent = `#${rank}`;
+                if (rank === 1) {
+                    badgeClass = "bg-gradient-to-br from-yellow-300 via-amber-400 to-amber-600 text-zinc-950 shadow";
+                    badgeContent = `<i class="fa-solid fa-trophy"></i>`;
+                } else if (rank === 2) {
+                    badgeClass = "bg-gradient-to-br from-slate-200 via-zinc-300 to-slate-500 text-zinc-950 shadow";
+                    badgeContent = `<i class="fa-solid fa-medal"></i>`;
+                } else if (rank === 3) {
+                    badgeClass = "bg-gradient-to-br from-amber-600 to-amber-800 text-amber-100 shadow";
+                    badgeContent = `<i class="fa-solid fa-award"></i>`;
+                }
+
+                const initial = (adm.name || "A").charAt(0).toUpperCase();
+
+                return `
+                    <div class="bg-zinc-900/95 border border-zinc-800 hover:border-amber-400/35 rounded-2xl p-3.5 flex items-center justify-between gap-3 transition">
+                        <div class="flex items-center gap-3 min-w-0">
+                            <div class="w-9 h-9 rounded-xl font-black text-xs flex items-center justify-center shrink-0 ${badgeClass}">
+                                ${badgeContent}
+                            </div>
+                            <div class="w-9 h-9 rounded-xl bg-zinc-950 border border-amber-400/50 text-amber-300 font-black text-sm flex items-center justify-center shrink-0">
+                                ${escapeHtml(initial)}
+                            </div>
+                            <div class="min-w-0">
+                                <div class="text-xs sm:text-sm font-black text-white truncate">${escapeHtml(adm.name)}</div>
+                                <div class="text-[11px] text-zinc-400 truncate">${escapeHtml(adm.email)}</div>
+                            </div>
+                        </div>
+
+                        <div class="text-right shrink-0 w-32 sm:w-44">
+                            <div class="text-xs sm:text-sm font-black text-amber-400">
+                                ${salesCount} ${salesCount === 1 ? "VIP Sale" : "VIP Sales"}
+                            </div>
+                            <div class="text-[11px] font-bold text-emerald-400">${formatTsh(earnings)}</div>
+                            <div class="w-full h-1.5 bg-zinc-800 rounded-full overflow-hidden mt-1.5">
+                                <div class="h-full rounded-full bg-gradient-to-r from-amber-400 to-emerald-400 transition-all duration-500" style="width: ${pct}%"></div>
+                            </div>
+                        </div>
+                    </div>
+                `;
+            }).join("");
+
+            return `
+                <div class="bg-zinc-950 border border-zinc-800 rounded-2xl p-3 space-y-2.5">
+                    ${rows}
+                </div>
+            `;
+        }
+
+        // =====================================================================
+        // VIDEO UPLOAD / URL + POSTER + SHORT LINK CREATION
+        // =====================================================================
+        function mountVideoForms() {
+            const tpl = document.getElementById("video-form-template");
+            if (!tpl) return;
+
+            const mounts = [
+                document.getElementById("owner-video-form-mount"),
+                document.getElementById("admin-video-form-mount")
+            ];
+
+            mounts.forEach(mount => {
+                if (!mount) return;
+                mount.innerHTML = "";
+                const clone = tpl.content.cloneNode(true);
+                const form = clone.querySelector(".video-post-form");
+                if (form) {
+                    form.addEventListener("submit", handleVideoFormSubmit);
+                }
+                mount.appendChild(clone);
+            });
+        }
+
+        function readFileAsDataUrl(file) {
+            return new Promise((resolve, reject) => {
+                const reader = new FileReader();
+                reader.onload = () => resolve(reader.result);
+                reader.onerror = reject;
+                reader.readAsDataURL(file);
+            });
+        }
+
+        function generateUniqueShortCode(customCode) {
+            const cleaned = String(customCode || "").replace(/[^A-Za-z0-9_-]/g, "").slice(0, 10);
+            if (cleaned) return cleaned;
+
+            let code = "";
+            do {
+                code = "bt" + Math.random().toString(36).substring(2, 6);
+            } while (videos.some(v => (v.shortCode || "").toLowerCase() === code.toLowerCase()));
+            return code;
+        }
+
+        async function handleVideoFormSubmit(event) {
+            event.preventDefault();
+            const form = event.target;
+
+            const title = (form.querySelector('[name="title"]').value || "").trim();
+            const category = form.querySelector('[name="category"]').value || "Tamthilia";
+            const videoFileInput = form.querySelector('[name="videoFile"]');
+            const videoUrlInput = (form.querySelector('[name="videoUrl"]').value || "").trim();
+            const posterFileInput = form.querySelector('[name="posterFile"]');
+            const posterUrlInput = (form.querySelector('[name="posterUrl"]').value || "").trim();
+            const isVip = form.querySelector('[name="isVip"]').value === "true";
+            const priceTzs = isVip ? (Number(form.querySelector('[name="priceTzs"]').value) || 1500) : 0;
+            const customShort = (form.querySelector('[name="shortCode"]').value || "").trim();
+            const description = (form.querySelector('[name="description"]').value || "").trim();
+
+            if (!title) return;
+
+            let finalVideoUrl = videoUrlInput;
+            if (videoFileInput && videoFileInput.files && videoFileInput.files[0]) {
+                try {
+                    finalVideoUrl = await readFileAsDataUrl(videoFileInput.files[0]);
+                } catch (e) {
+                    finalVideoUrl = videoUrlInput || SAMPLE_VIDEO_SRC;
+                }
+            }
+            if (!finalVideoUrl) {
+                finalVideoUrl = SAMPLE_VIDEO_SRC;
+            }
+
+            let finalPosterUrl = posterUrlInput;
+            if (posterFileInput && posterFileInput.files && posterFileInput.files[0]) {
+                try {
+                    finalPosterUrl = await readFileAsDataUrl(posterFileInput.files[0]);
+                } catch (e) {
+                    finalPosterUrl = posterUrlInput;
+                }
+            }
+            if (!finalPosterUrl) {
+                finalPosterUrl = `https://placehold.co/800x450/18181b/f59e0b?text=${encodeURIComponent(isVip ? "BONGO TAMU VIP" : "BONGO TAMU")}`;
+            }
+
+            const shortCode = generateUniqueShortCode(customShort);
+
+            const ownerAdminObj = activeAdmin
+                ? activeAdmin
+                : (admins.find(a => a.status === "approved") || { id: "owner", email: "owner@bongotamu.co.tz" });
+
+            const newVideo = {
+                id: "vid-" + Date.now(),
+                shortCode: shortCode,
+                title: title,
+                category: category,
+                description: description || "Video mpya kwenye BONGO TAMU.",
+                videoUrl: finalVideoUrl,
+                posterUrl: finalPosterUrl,
+                isVip: isVip,
+                priceTzs: priceTzs,
+                ownerAdminId: ownerAdminObj.id,
+                ownerAdminEmail: ownerAdminObj.email
+            };
+
+            videos.unshift(newVideo);
+            persistAll();
+            renderVideoGrid();
+            if (isOwnerLoggedIn) renderOwnerVideosList();
+
+            lastGeneratedUrl = buildShortLink(shortCode);
+            const genBox = document.getElementById("last-generated-link-box");
+            const genUrlEl = document.getElementById("generated-short-url");
+            if (genBox && genUrlEl) {
+                genUrlEl.textContent = lastGeneratedUrl;
+                genBox.classList.remove("hidden");
+            }
+
+            form.reset();
+            showToast(`Video imechapishwa! Link fupi: #v=${shortCode}`);
+        }
+
+        function copyGeneratedLink() {
+            if (!lastGeneratedUrl) return;
+            copyTextToClipboard(lastGeneratedUrl, "Link fupi imenakiliwa!");
+        }
+
+        function shareGeneratedLinkWhatsApp() {
+            if (!lastGeneratedUrl) return;
+            const text = encodeURIComponent(`Tazama video kwenye BONGO TAMU: ${lastGeneratedUrl}`);
+            window.open(`https://wa.me/?text=${text}`, "_blank", "noopener,noreferrer");
+        }
+
+        // =====================================================================
+        // BOOTSTRAP
+        // =====================================================================
+        window.addEventListener("DOMContentLoaded", () => {
+            loadState();
+            syncHeaderPills();
+            renderVideoGrid();
+            mountVideoForms();
+            checkHashShortLink();
+        });
+
+        window.addEventListener("hashchange", () => {
+            checkHashShortLink();
+        });
+    </script>
+</body>
+</html>
+```
