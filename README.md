@@ -1,2 +1,0 @@
-# TALKO
-hugo
